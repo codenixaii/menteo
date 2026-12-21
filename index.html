@@ -1046,6 +1046,54 @@
     }
 
     .touch-btn.sm { width: 48px; height: 48px; font-size: 12px; }
+    /* Virtual Joystick */
+    #joystick-base {
+      position: relative;
+      width: 112px;
+      height: 112px;
+      border-radius: 50%;
+      background: rgba(15, 23, 42, 0.56);
+      border: 2.5px solid rgba(255, 255, 255, 0.45);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      touch-action: none;
+    }
+    #joystick-knob {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, #ffe066, #f59e0b);
+      border: 2.5px solid #fff;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+      pointer-events: none;
+      transform: translate(0px, 0px);
+    }
+    #tilt-badge {
+      display: none;
+      padding: 8px 14px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.72);
+      border: 2px solid rgba(34, 211, 238, 0.65);
+      color: #a5f3fc;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      pointer-events: auto;
+    }
+    .mob-ctrl-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px solid rgba(255,255,255,0.1);
+      font-size: 11px;
+      color: #cbd5e1;
+    }
     .touch-btn.pressed {
       background: rgba(255,212,59,0.85);
       color: #0f172a;
@@ -1113,6 +1161,97 @@
       text-align: center;
     }
 
+    /* Horizontal / Landscape Prompt */
+    #rotate-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 90;
+      background: rgba(7, 13, 31, 0.96);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+      backdrop-filter: blur(10px);
+    }
+    #rotate-overlay.dismissed { display: none !important; }
+    .rotate-phone {
+      font-size: 56px;
+      margin-bottom: 14px;
+      animation: tiltPhone 1.8s ease-in-out infinite alternate;
+    }
+    @keyframes tiltPhone {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(-90deg); }
+    }
+    @media (max-width: 720px) and (orientation: portrait) {
+      #rotate-overlay { display: flex; }
+    }
+
+    /* Compact Landscape Phone Sizing */
+    @media (max-height: 520px) {
+      .lobby-card { padding: 10px 14px; border-radius: 16px; max-height: 96vh; }
+      .lobby-top { margin-bottom: 6px; padding-bottom: 6px; }
+      .char-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-bottom: 8px; }
+      .char-card { padding: 6px 8px; gap: 7px; border-radius: 12px; }
+      .char-avatar { width: 38px; height: 38px; border-radius: 10px; }
+      .char-name { font-size: 13px; }
+      .char-trait { display: none; }
+      .track-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-bottom: 8px; }
+      .track-card { padding: 6px 8px; border-radius: 10px; }
+      .track-card .t-name { font-size: 12px; }
+      .track-card .t-meta { font-size: 9px; }
+      .lobby-footer { margin-top: 6px; padding-top: 8px; }
+      .btn-primary { font-size: 16px; padding: 8px 24px; }
+      .controls-bar { display: none; }
+      .mk-item-box { width: 48px; height: 48px; font-size: 24px; }
+      .mk-pos-num { font-size: 40px; }
+      .mk-bottom-left { bottom: 10px; }
+      .mk-bottom-right { bottom: 10px; }
+      canvas#minimap { width: 82px; height: 82px; }
+      #touch-controls.active { bottom: 10px; }
+      .touch-btn { width: 52px; height: 52px; font-size: 18px; }
+      .touch-btn.sm { width: 44px; height: 44px; font-size: 10px; }
+    }
+
+    .room-pill-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 8px;
+    }
+    .code-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(255, 212, 59, 0.14);
+      border: 1.5px solid rgba(255, 212, 59, 0.55);
+      border-radius: 10px;
+      padding: 4px 10px;
+      font-family: 'Fredoka', sans-serif;
+      font-size: 14px;
+      font-weight: 700;
+      color: #ffe066;
+      letter-spacing: 0.06em;
+    }
+    .bots-toggle {
+      padding: 5px 12px;
+      border-radius: 999px;
+      border: 1.5px solid rgba(74, 222, 128, 0.55);
+      background: rgba(34, 197, 94, 0.22);
+      color: #bbf7d0;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+    .bots-toggle.off {
+      border-color: rgba(248, 113, 113, 0.55);
+      background: rgba(239, 68, 68, 0.2);
+      color: #fecaca;
+    }
     .kbd {
       display: inline-block;
       padding: 1px 6px;
@@ -1129,6 +1268,14 @@
   <div id="game-wrap">
     <canvas id="webgl"></canvas>
     <div id="split-divider"></div>
+
+    <!-- HORIZONTAL MODE PROMPT (Portrait Mobile) -->
+    <div id="rotate-overlay">
+      <div class="rotate-phone">📱</div>
+      <h2 class="hero-title" style="font-size:28px;margin-bottom:8px;">Rotate for Horizontal Mode</h2>
+      <p style="color:#cbd5e1;font-size:13px;max-width:290px;margin:0 0 18px;">Codenix Kart 64 is designed for landscape racing with wider road view and comfy thumb controls.</p>
+      <button type="button" class="btn-secondary" id="btn-dismiss-rotate">Play Anyway</button>
+    </div>
 
     <!-- 1. LOADING SCREEN -->
     <div id="loading-screen" class="overlay">
@@ -1181,14 +1328,19 @@
 
         <!-- Multiplayer Room Strip -->
         <div id="mp-strip">
-          <div class="net-bar">
-            <button type="button" class="mini-pill active" id="btn-mp-online">🌐 Online Room</button>
-            <button type="button" class="mini-pill" id="btn-mp-local">🎮 Local Split-Screen</button>
-            <input type="text" class="net-input" id="mp-name-input" placeholder="YOUR NAME" maxlength="12" style="width:118px;text-transform:none;" />
-            <input type="text" class="net-input" id="mp-code-input" placeholder="CX-1234" maxlength="8" />
-            <button type="button" class="mini-pill" id="btn-mp-create">Create Room</button>
-            <button type="button" class="mini-pill" id="btn-mp-join">Join</button>
+          <div class="room-pill-row">
+            <button type="button" class="mini-pill active" id="btn-mp-online">🌐 Online</button>
+            <button type="button" class="mini-pill" id="btn-mp-local">🎮 Local 2P</button>
+            <button type="button" class="bots-toggle" id="btn-mp-bots">🤖 Bots: ON</button>
             <span class="net-status" id="net-status">Ready</span>
+          </div>
+          <div class="net-bar" id="mp-online-controls">
+            <input type="text" class="net-input" id="mp-name-input" placeholder="Your Name" maxlength="12" style="width:110px;text-transform:none;" />
+            <span class="code-chip" id="mp-active-code">CX-0000</span>
+            <button type="button" class="mini-pill" id="btn-mp-copy">📋 Copy</button>
+            <button type="button" class="mini-pill" id="btn-mp-create">New Room</button>
+            <input type="text" class="net-input" id="mp-code-input" placeholder="Code e.g. 4821" maxlength="8" style="width:108px;" />
+            <button type="button" class="mini-pill active" id="btn-mp-join">Join</button>
           </div>
           <div class="mp-controls-row" id="mp-local-row" style="display:none;">
             <div style="font-size:12px;font-weight:800;color:#67e8f9;">
@@ -1229,6 +1381,13 @@
         </div>
 
         <div class="controls-bar" id="controls-summary"></div>
+        <div class="mob-ctrl-row">
+          <span style="font-weight:800;color:#94a3b8;">MOBILE:</span>
+          <button type="button" class="mini-pill" id="btn-auto-gas">⛽ Gas: Hold</button>
+          <button type="button" class="mini-pill active" data-steer="buttons">◀▶ Buttons</button>
+          <button type="button" class="mini-pill" data-steer="joystick">🕹️ Joystick</button>
+          <button type="button" class="mini-pill" data-steer="tilt">📱 Tilt</button>
+        </div>
       </div>
     </div>
 
@@ -1295,9 +1454,13 @@
 
     <!-- Mobile Touch Controls -->
     <div id="touch-controls">
-      <div class="touch-pad">
-        <button type="button" class="touch-btn" id="t-left">◀</button>
-        <button type="button" class="touch-btn" id="t-right">▶</button>
+      <div class="touch-pad" style="align-items:center;">
+        <div id="steer-buttons" style="display:flex;gap:9px;">
+          <button type="button" class="touch-btn" id="t-left">◀</button>
+          <button type="button" class="touch-btn" id="t-right">▶</button>
+        </div>
+        <div id="joystick-base"><div id="joystick-knob"></div></div>
+        <div id="tilt-badge">📱 Tilt Steer</div>
       </div>
       <div class="touch-pad" style="align-items:center;">
         <button type="button" class="touch-btn sm" id="t-item">ITEM</button>
@@ -1311,7 +1474,13 @@
     <div id="pause-screen" class="overlay hidden" style="background:rgba(7,13,31,0.6);backdrop-filter:blur(5px);">
       <div class="modal-card">
         <h2 class="hero-title" style="font-size:36px;">PAUSED</h2>
-        <p style="color:#cbd5e1;font-size:13px;margin:4px 0 18px;">Codenix Kart 64 · by codenix</p>
+        <p style="color:#cbd5e1;font-size:13px;margin:4px 0 10px;">Codenix Kart 64 · by codenix</p>
+        <div class="mob-ctrl-row" style="margin-bottom:14px;">
+          <button type="button" class="mini-pill" id="btn-auto-gas-pause">⛽ Gas: Hold</button>
+          <button type="button" class="mini-pill active" data-steer="buttons">◀▶ Buttons</button>
+          <button type="button" class="mini-pill" data-steer="joystick">🕹️ Joystick</button>
+          <button type="button" class="mini-pill" data-steer="tilt">📱 Tilt</button>
+        </div>
         <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
           <button type="button" class="btn-primary" id="btn-resume" style="font-size:16px;padding:10px 26px;">Resume</button>
           <button type="button" class="btn-secondary" id="btn-restart-pause">Restart</button>
@@ -1558,6 +1727,7 @@
     } catch (e) { sbClient = null; }
 
     let mpSubMode = 'online'; // 'online' | 'local'
+    let mpIncludeBots = true; // toggled by Room Owner: play with bots or humans-only
     let myPeerId = 'p_' + Math.random().toString(36).slice(2, 9);
     let myPlayerName = 'Racer' + Math.floor(10 + Math.random() * 89);
     let myJoinedAt = Date.now();
@@ -1605,7 +1775,8 @@
       leaveOnlineRoom();
       roomCode = (code || ('CX-' + Math.floor(1000 + Math.random() * 9000))).toUpperCase().replace(/[^A-Z0-9-]/g, '');
       document.getElementById('mp-code-input').value = roomCode;
-      document.getElementById('room-code-badge').textContent = `👑 ROOM: ${roomCode}`;
+      document.getElementById('room-code-badge').textContent = `👑 ${roomCode}`;
+      const ac = document.getElementById('mp-active-code'); if (ac) ac.textContent = roomCode;
       myJoinedAt = asHost ? Date.now() - 5000 : Date.now();
       isOnlineHost = asHost;
 
@@ -1649,6 +1820,7 @@
           selectedTrackId = payload.trackId || selectedTrackId;
           randomMapMode = !!payload.randomMap;
           selectedCC = payload.cc || selectedCC;
+          if (typeof payload.includeBots === 'boolean') mpIncludeBots = payload.includeBots;
           const t = TRACKS.find(x => x.id === selectedTrackId);
           if (t && gameState === 'lobby') buildTrack(t);
           if (gameState === 'lobby') renderLobby();
@@ -1701,7 +1873,7 @@
       rtChannel.send({
         type: 'broadcast',
         event: 'room_config',
-        payload: { trackId: selectedTrackId, randomMap: randomMapMode, cc: selectedCC }
+        payload: { trackId: selectedTrackId, randomMap: randomMapMode, cc: selectedCC, includeBots: mpIncludeBots }
       }).catch(() => {});
     }
 
@@ -1742,6 +1914,11 @@
     const keysP1 = { up: false, down: false, left: false, right: false, drift: false, item: false };
     const keysP2 = { up: false, down: false, left: false, right: false, drift: false, item: false };
     const touch = { left: false, right: false, gas: false, brake: false, drift: false };
+    let autoGas = false;
+    let steerMode = 'buttons'; // 'buttons' | 'joystick' | 'tilt'
+    let joySteer = 0; // -1..1 (positive = left, negative = right)
+    let tiltSteer = 0; // -1..1 (positive = left, negative = right)
+    let tiltListening = false;
 
     /* ============================================================
        THREE.JS SETUP
@@ -2608,10 +2785,12 @@
           // P1 (0) and P2 (1) are live split-screen human players!
           roster.push({ racer: r, humanIndex: s < 2 ? s : -1, label: `P${s + 1}` });
         }
-        while (roster.length < 4) {
-          const r = RACERS.find(x => !usedIds.has(x.id));
-          usedIds.add(r.id);
-          roster.push({ racer: r, humanIndex: -1, label: 'CPU' });
+        if (mpIncludeBots) {
+          while (roster.length < 4) {
+            const r = RACERS.find(x => !usedIds.has(x.id));
+            usedIds.add(r.id);
+            roster.push({ racer: r, humanIndex: -1, label: 'CPU' });
+          }
         }
       }
 
@@ -2789,8 +2968,13 @@
       if (isActive && kart.spinTimer <= 0) {
         if (kart.humanIndex === 0) {
           const useArrowsToo = gameMode === 'bots';
-          throttle = (keysP1.up || (useArrowsToo && keysP2.up) || touch.gas ? 1 : 0) - (keysP1.down || (useArrowsToo && keysP2.down) || touch.brake ? 1 : 0);
-          steer = (keysP1.left || (useArrowsToo && keysP2.left) || touch.left ? 1 : 0) - (keysP1.right || (useArrowsToo && keysP2.right) || touch.right ? 1 : 0);
+          const brakePressed = keysP1.down || (useArrowsToo && keysP2.down) || touch.brake;
+          const gasPressed = keysP1.up || (useArrowsToo && keysP2.up) || touch.gas || (autoGas && !brakePressed);
+          throttle = (gasPressed ? 1 : 0) - (brakePressed ? 1 : 0);
+          let keySteer = (keysP1.left || (useArrowsToo && keysP2.left) || touch.left ? 1 : 0) - (keysP1.right || (useArrowsToo && keysP2.right) || touch.right ? 1 : 0);
+          if (steerMode === 'joystick' && Math.abs(joySteer) > 0.04) steer = joySteer;
+          else if (steerMode === 'tilt' && Math.abs(tiltSteer) > 0.04) steer = tiltSteer;
+          else steer = keySteer;
           wantDrift = keysP1.drift || (useArrowsToo && keysP2.drift) || touch.drift;
           if (keysP1.item || (useArrowsToo && keysP2.item)) { keysP1.item = false; if (useArrowsToo) keysP2.item = false; useItem(kart); }
         } else if (kart.humanIndex === 1) {
@@ -3275,10 +3459,16 @@
       document.getElementById('mp-local-row').style.display = (isMP && !isOnline) ? 'flex' : 'none';
       document.getElementById('btn-mp-online').classList.toggle('active', isOnline);
       document.getElementById('btn-mp-local').classList.toggle('active', isMP && !isOnline);
-      document.getElementById('mp-code-input').style.display = isOnline ? 'inline-block' : 'none';
-      document.getElementById('mp-name-input').style.display = isOnline ? 'inline-block' : 'none';
-      document.getElementById('btn-mp-create').style.display = isOnline ? 'inline-block' : 'none';
-      document.getElementById('btn-mp-join').style.display = isOnline ? 'inline-block' : 'none';
+      const oc = document.getElementById('mp-online-controls');
+      if (oc) oc.style.display = isOnline ? 'flex' : 'none';
+      const ac2 = document.getElementById('mp-active-code');
+      if (ac2) ac2.textContent = roomCode;
+      const bb = document.getElementById('btn-mp-bots');
+      if (bb) {
+        bb.textContent = mpIncludeBots ? '🤖 Bots: ON' : '🚫 Bots: OFF';
+        bb.classList.toggle('off', !mpIncludeBots);
+        bb.disabled = isOnline && !isOnlineHost;
+      }
       document.getElementById('net-status').style.display = isOnline ? 'inline-block' : 'none';
 
       const canControlMap = !isOnline || isOnlineHost;
@@ -3310,8 +3500,8 @@
           div.innerHTML = `
             <span class="p-slot-tag" style="background:${r ? r.hex : 'rgba(255,255,255,0.14)'}">${p ? 'P'+(i+1) : 'BOT'}</span>
             <div class="p-slot-info">
-              <div class="p-slot-name">${p ? (p.name + (p.id === myPeerId ? ' (You)' : '')) : 'AI Bot'}</div>
-              <div class="p-slot-sub">${p ? ((p.isHost ? '👑 Host · ' : 'Online · ') + (r ? r.name : 'Picking…')) : 'Auto Fill'}</div>
+              <div class="p-slot-name">${p ? (p.name + (p.id === myPeerId ? ' (You)' : '')) : (mpIncludeBots ? 'AI Bot' : 'Empty Slot')}</div>
+              <div class="p-slot-sub">${p ? ((p.isHost ? '👑 Host · ' : 'Online · ') + (r ? r.name : 'Picking…')) : (mpIncludeBots ? 'Auto Fill' : 'No Bot')}</div>
             </div>
           `;
           ps.appendChild(div);
@@ -3326,8 +3516,8 @@
           div.innerHTML = `
             <span class="p-slot-tag" style="background:${r ? r.hex : 'rgba(255,255,255,0.14)'}">${isHumanSeat ? 'P'+(i+1) : 'BOT'}</span>
             <div class="p-slot-info">
-              <div class="p-slot-name">${isHumanSeat ? (r ? r.name : 'Picking…') : 'AI Bot'}</div>
-              <div class="p-slot-sub">${i === 0 ? '👑 Host · WASD' : (i === 1 ? 'Split · Arrows' : (isHumanSeat ? 'Lobby Seat' : 'Auto Fill'))}</div>
+              <div class="p-slot-name">${isHumanSeat ? (r ? r.name : 'Picking…') : (mpIncludeBots ? 'AI Bot' : 'Empty Slot')}</div>
+              <div class="p-slot-sub">${i === 0 ? '👑 Host · WASD' : (i === 1 ? 'Split · Arrows' : (isHumanSeat ? 'Lobby Seat' : (mpIncludeBots ? 'Auto Fill' : 'No Bot')))}</div>
             </div>
           `;
           if (isHumanSeat) div.addEventListener('click', () => { activePickerSlot = i; renderLobby(); });
@@ -3478,13 +3668,49 @@
     document.getElementById('btn-mp-join').addEventListener('click', () => {
       Sound.unlock();
       myPlayerName = (document.getElementById('mp-name-input').value || '').trim().slice(0, 12) || myPlayerName;
-      const code = (document.getElementById('mp-code-input').value || '').trim().toUpperCase();
+      let code = (document.getElementById('mp-code-input').value || '').trim().toUpperCase().replace(/[^A-Z0-9-]/g, '');
       if (!code) { setNetStatus('Enter room code', 'warn'); return; }
+      if (/^\d{4}$/.test(code)) code = 'CX-' + code;
       connectOnlineRoom(code, false);
+    });
+
+    document.getElementById('btn-mp-copy').addEventListener('click', () => {
+      const text = roomCode;
+      const done = () => {
+        const b = document.getElementById('btn-mp-copy');
+        b.textContent = '✅ Copied!';
+        setTimeout(() => { b.textContent = '📋 Copy'; }, 1400);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done).catch(() => {
+          const ta = document.createElement('textarea');
+          ta.value = text; document.body.appendChild(ta); ta.select();
+          try { document.execCommand('copy'); } catch (e) {}
+          document.body.removeChild(ta); done();
+        });
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = text; document.body.appendChild(ta); ta.select();
+        try { document.execCommand('copy'); } catch (e) {}
+        document.body.removeChild(ta); done();
+      }
+    });
+
+    document.getElementById('btn-mp-bots').addEventListener('click', () => {
+      Sound.unlock();
+      if (gameMode === 'multi' && mpSubMode === 'online' && !isOnlineHost) return;
+      mpIncludeBots = !mpIncludeBots;
+      if (gameMode === 'multi' && mpSubMode === 'online' && isOnlineHost) broadcastRoomConfig();
+      renderLobby();
+    });
+
+    document.getElementById('btn-dismiss-rotate').addEventListener('click', () => {
+      document.getElementById('rotate-overlay').classList.add('dismissed');
     });
 
     function startRaceFromLobby() {
       Sound.unlock();
+      try { if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {}); } catch (e) {}
       const track = randomMapMode
         ? TRACKS[Math.floor(Math.random() * TRACKS.length)]
         : (TRACKS.find(t => t.id === selectedTrackId) || TRACKS[0]);
@@ -3499,10 +3725,12 @@
           usedIds.add(r.id);
           roster.push({ peerId: p.id, name: p.name, charId: r.id, isBot: false });
         });
-        while (roster.length < 4) {
-          const r = RACERS.find(x => !usedIds.has(x.id));
-          usedIds.add(r.id);
-          roster.push({ peerId: null, name: r.name, charId: r.id, isBot: true });
+        if (mpIncludeBots) {
+          while (roster.length < 4) {
+            const r = RACERS.find(x => !usedIds.has(x.id));
+            usedIds.add(r.id);
+            roster.push({ peerId: null, name: r.name, charId: r.id, isBot: true });
+          }
         }
         const payload = { trackId: track.id, cc: selectedCC, roster };
         rtChannel.send({ type: 'broadcast', event: 'race_start', payload }).catch(() => {});
@@ -3677,6 +3905,127 @@
     bindTouch('t-left', 'left'); bindTouch('t-right', 'right');
     bindTouch('t-gas', 'gas'); bindTouch('t-brake', 'brake');
     bindTouch('t-drift', 'drift'); bindTouch('t-item', 'item');
+
+    function syncMobileControlUI() {
+      const btnIds = ['btn-auto-gas', 'btn-auto-gas-pause'];
+      btnIds.forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.textContent = autoGas ? '⛽ Gas: AUTO' : '⛽ Gas: Hold';
+        el.classList.toggle('active', autoGas);
+      });
+      const gasBtn = document.getElementById('t-gas');
+      if (gasBtn) {
+        gasBtn.textContent = autoGas ? 'AUTO' : 'GAS';
+        gasBtn.style.opacity = autoGas ? '0.62' : '1';
+      }
+      document.querySelectorAll('[data-steer]').forEach(b => {
+        b.classList.toggle('active', b.dataset.steer === steerMode);
+      });
+      const sb = document.getElementById('steer-buttons');
+      const jb = document.getElementById('joystick-base');
+      const tb = document.getElementById('tilt-badge');
+      if (sb) sb.style.display = steerMode === 'buttons' ? 'flex' : 'none';
+      if (jb) jb.style.display = steerMode === 'joystick' ? 'flex' : 'none';
+      if (tb) tb.style.display = steerMode === 'tilt' ? 'inline-flex' : 'none';
+    }
+
+    function toggleAutoGas() {
+      Sound.unlock();
+      autoGas = !autoGas;
+      syncMobileControlUI();
+    }
+    document.getElementById('btn-auto-gas').addEventListener('click', toggleAutoGas);
+    document.getElementById('btn-auto-gas-pause').addEventListener('click', toggleAutoGas);
+
+    function handleDeviceTilt(e) {
+      if (steerMode !== 'tilt') return;
+      const isLandscape = window.innerWidth >= window.innerHeight;
+      // In landscape, beta tilts left/right; in portrait, gamma tilts left/right
+      const raw = isLandscape ? (e.beta || 0) : (e.gamma || 0);
+      // Adjust sign so tilting phone left steers left (+) and right steers right (-)
+      const normalized = Math.max(-1, Math.min(1, (-raw) / 24));
+      tiltSteer = Math.abs(normalized) < 0.08 ? 0 : normalized;
+    }
+
+    function enableTiltIfAllowed() {
+      if (tiltListening) return;
+      const startListening = () => {
+        window.addEventListener('deviceorientation', handleDeviceTilt, true);
+        tiltListening = true;
+      };
+      if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+        DeviceOrientationEvent.requestPermission().then(res => {
+          if (res === 'granted') startListening();
+          else {
+            const tb = document.getElementById('tilt-badge');
+            if (tb) tb.textContent = '⚠ Tilt denied';
+          }
+        }).catch(() => {});
+      } else if (typeof DeviceOrientationEvent !== 'undefined') {
+        startListening();
+      } else {
+        const tb = document.getElementById('tilt-badge');
+        if (tb) tb.textContent = '⚠ No tilt sensor';
+      }
+    }
+
+    document.querySelectorAll('[data-steer]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        Sound.unlock();
+        steerMode = btn.dataset.steer;
+        joySteer = 0; tiltSteer = 0;
+        if (steerMode === 'tilt') enableTiltIfAllowed();
+        syncMobileControlUI();
+      });
+    });
+
+    // Virtual Joystick Pointer Handling
+    const jBase = document.getElementById('joystick-base');
+    const jKnob = document.getElementById('joystick-knob');
+    let joyActiveId = null;
+    function updateJoy(clientX, clientY) {
+      const rect = jBase.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const maxR = rect.width * 0.36;
+      let dx = clientX - cx;
+      let dy = clientY - cy;
+      const dist = Math.hypot(dx, dy);
+      if (dist > maxR) { dx = (dx / dist) * maxR; dy = (dy / dist) * maxR; }
+      jKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+      // Left (-dx) -> positive steer (+1), Right (+dx) -> negative steer (-1)
+      joySteer = Math.max(-1, Math.min(1, -dx / maxR));
+    }
+    function resetJoy() {
+      joyActiveId = null;
+      joySteer = 0;
+      jKnob.style.transform = 'translate(0px, 0px)';
+    }
+    jBase.addEventListener('touchstart', e => {
+      e.preventDefault(); Sound.unlock();
+      const t = e.changedTouches[0]; joyActiveId = t.identifier;
+      updateJoy(t.clientX, t.clientY);
+    }, { passive: false });
+    jBase.addEventListener('touchmove', e => {
+      e.preventDefault();
+      for (const t of e.changedTouches) {
+        if (t.identifier === joyActiveId) { updateJoy(t.clientX, t.clientY); break; }
+      }
+    }, { passive: false });
+    jBase.addEventListener('touchend', resetJoy, { passive: false });
+    jBase.addEventListener('touchcancel', resetJoy, { passive: false });
+    jBase.addEventListener('mousedown', e => {
+      Sound.unlock(); joyActiveId = 'mouse'; updateJoy(e.clientX, e.clientY);
+    });
+    window.addEventListener('mousemove', e => {
+      if (joyActiveId === 'mouse') updateJoy(e.clientX, e.clientY);
+    });
+    window.addEventListener('mouseup', () => {
+      if (joyActiveId === 'mouse') resetJoy();
+    });
+
+    syncMobileControlUI();
 
     // Loading Screen sequence -> Start Screen
     window.addEventListener('load', () => {
