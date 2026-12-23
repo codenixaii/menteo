@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Menteo</title>
-  <link id="favicon" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='28' fill='%237c3aed'/%3E%3Cellipse cx='22' cy='30' rx='5' ry='8' fill='%23ffffff'/%3E%3Cellipse cx='42' cy='30' rx='5' ry='8' fill='%23ffffff'/%3E%3C/svg%3E" />
+  <link id="favicon" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='28' fill='%237c3aed'/%3E%3Cellipse cx='22' cy='30' rx='5' ry='8' fill='%23ffffff'/%3E%3Cellipse cx='42' cy='30' rx='5' ry='8' fill='%23ffffff'/%3E%3Cline x1='23' y1='45' x2='41' y2='45' stroke='%23ffffff' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E" />
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script src="https://js.puter.com/v2/" defer></script>
@@ -1008,6 +1008,36 @@
 
     /* Top HUD inset inside the curved call frame */
     #top-hud { top: 24px; left: 28px; right: 28px; }
+    .nixoora-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 36px;
+      padding: 0 13px;
+      border-radius: 999px;
+      text-decoration: none;
+      color: #f3f0ff;
+      font-size: 12.5px;
+      font-weight: 500;
+      letter-spacing: 0.01em;
+      background: rgba(var(--accent-rgb), 0.18);
+      border: 1px solid rgba(var(--accent-rgb), 0.45);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      transition: all 0.18s ease;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .nixoora-btn:hover {
+      background: rgba(var(--accent-rgb), 0.34);
+      border-color: rgba(var(--accent-rgb), 0.78);
+      transform: translateY(-1px);
+      box-shadow: 0 6px 20px rgba(var(--accent-rgb), 0.28);
+    }
+    .nixoora-btn svg { width: 13px; height: 13px; opacity: 0.9; }
+    @media (max-width: 520px) {
+      .nixoora-btn { padding: 0 10px; font-size: 11.5px; height: 32px; }
+    }
     @media (max-width: 720px) { #top-hud { top: 18px; left: 18px; right: 18px; } }
     /* Hide old vertical rail */
     #call-rail { display: none !important; }
@@ -1202,6 +1232,18 @@
     body.chat-stage-open #agent-caption { opacity: 0 !important; pointer-events: none !important; }
     body.chat-stage-open #call-timer { opacity: 0 !important; }
 
+
+    /* Gemini Canvas View Mode Tabs */
+    .cc-tabs { display:inline-flex; gap:3px; background:rgba(255,255,255,0.05); padding:3px; border-radius:9px; border:1px solid rgba(255,255,255,0.08); }
+    .cc-tab { border:none; background:transparent; color:var(--muted); font-family:inherit; font-size:11px; font-weight:600; padding:4px 10px; border-radius:6px; cursor:pointer; }
+    .cc-tab.active { background:var(--accent); color:#fff; }
+    .code-canvas-split.mode-code { grid-template-columns: 1fr !important; }
+    .code-canvas-split.mode-code .code-preview-frame { display:none; }
+    .code-canvas-split.mode-preview { grid-template-columns: 1fr !important; }
+    .code-canvas-split.mode-preview .code-editor-area { display:none; }
+    .code-canvas-split.mode-preview .code-preview-frame { height: 390px; }
+    .code-canvas-split.mode-code .code-editor-area { height: 390px; }
+
   </style>
 </head>
 <body>
@@ -1281,6 +1323,10 @@
       <span class="badge" id="theme-badge">Core</span>
     </div>
     <div class="hud-actions">
+      <a href="https://nixoora.vercel.app" target="_blank" rel="noopener noreferrer" class="nixoora-btn" id="btn-try-nixoora" title="Try Nixoora" aria-label="Try Nixoora">
+        <i data-lucide="external-link"></i>
+        <span>Try Nixoora</span>
+      </a>
       <button class="icon-btn" id="btn-transcript-card" title="Live Transcript" aria-label="Live Transcript">
         <i data-lucide="message-square-text"></i>
       </button>
@@ -1672,7 +1718,7 @@
       } else {
         eyesSvg = `<ellipse cx="22" cy="30" rx="5" ry="8.5" fill="#fff"/><ellipse cx="42" cy="30" rx="5" ry="8.5" fill="#fff"/>`;
       }
-      const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="32" r="29" fill="${th.accent}"/><circle cx="32" cy="32" r="29" fill="none" stroke="rgba(255,255,255,0.25)" stroke-width="2"/>${eyesSvg}</svg>`;
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="32" r="29" fill="${th.accent}"/><circle cx="32" cy="32" r="29" fill="none" stroke="rgba(255,255,255,0.25)" stroke-width="2"/>${eyesSvg}<line x1="23" y1="45" x2="41" y2="45" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg>`;
       const link = document.getElementById('favicon');
       if (link) link.href = 'data:image/svg+xml,' + encodeURIComponent(svg);
     }
@@ -1849,6 +1895,16 @@
       rightEye.rotation.y = 0.22;
       eyesGroup.add(rightEye);
 
+      // Simple pure white line mouth right below the 2 white eyes
+      const mouthGroup = new THREE.Group();
+      const mouthGeo = new THREE.BoxGeometry(0.38, 0.026, 0.018);
+      const mouthMat = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
+      const mouthMesh = new THREE.Mesh(mouthGeo, mouthMat);
+      mouthMesh.scale.set(1.0, 1.0, 1.0);
+      mouthGroup.add(mouthMesh);
+      mouthGroup.position.set(0, -0.27, 1.16);
+      eyesGroup.add(mouthGroup);
+
       mascot3D.applyTheme = (th) => {
         ballMat.color.setHex(th.ball);
         glowMat.color.setHex(th.rim);
@@ -1966,6 +2022,32 @@
         rightEye.scale.y += (finalEyeSY - rightEye.scale.y) * 0.34;
         leftEye.rotation.z += (tLeftZ - leftEye.rotation.z) * 0.2;
         rightEye.rotation.z += (tRightZ - rightEye.rotation.z) * 0.2;
+
+        // Simple white line mouth animation
+        let mX = 0, mY = -0.27, mSX = 0.95, mSY = 1.0, mRZ = 0;
+        if (emo === 'speaking') {
+          const talk = Math.abs(Math.sin(t * 14.5) * Math.cos(t * 6.3));
+          mSX = 0.82 + talk * 0.38;
+          mSY = 1.0 + talk * 2.1;
+          mY = -0.275;
+        } else if (emo === 'happy') {
+          mSX = 1.28; mSY = 1.0; mY = -0.245; mRZ = 0.03;
+        } else if (emo === 'excited') {
+          mSX = 1.22; mSY = 1.65; mY = -0.255;
+        } else if (emo === 'thinking') {
+          mX = 0.10; mSX = 0.72; mSY = 0.95; mY = -0.275; mRZ = 0.12;
+        } else if (emo === 'surprised') {
+          mSX = 0.45; mSY = 1.9; mY = -0.29;
+        } else if (emo === 'sad') {
+          mSX = 0.82; mSY = 0.95; mY = -0.335; mRZ = -0.08;
+        } else if (emo === 'alert') {
+          mSX = 0.98; mSY = 1.25; mY = -0.29;
+        }
+        mouthGroup.position.x += (mX - mouthGroup.position.x) * 0.22;
+        mouthGroup.position.y += (mY - mouthGroup.position.y) * 0.22;
+        mouthGroup.rotation.z += (mRZ - mouthGroup.rotation.z) * 0.2;
+        mouthMesh.scale.x += (mSX - mouthMesh.scale.x) * 0.28;
+        mouthMesh.scale.y += (mSY - mouthMesh.scale.y) * 0.28;
 
         if (!isPip) {
           const rs = state.isSpeaking ? 1.0 + Math.sin(t * 11) * 0.065 : (state.isThinking ? 1.0 + Math.sin(t * 4.5) * 0.05 : 1.0 + Math.sin(t * 3) * 0.025);
@@ -2718,13 +2800,20 @@ ${txt}`);
           <input id="cc-prompt" class="input" placeholder="${state.lang === 'ar' ? 'اطلب كود أو تعديل خطأ...' : 'Describe what to build or fix...'}" value="${escapeHtml(initialPrompt)}" />
           <button id="cc-gen" class="btn"><i data-lucide="sparkles" style="width:13px;height:13px;"></i></button>
         </div>
-        <div class="pill-row">
-          <button id="cc-run" class="btn"><i data-lucide="play" style="width:12px;height:12px;"></i> Run</button>
-          <button id="cc-autofix" class="btn danger"><i data-lucide="wrench" style="width:12px;height:12px;"></i> Auto-Fix</button>
-          <button id="cc-copy" class="btn secondary"><i data-lucide="copy" style="width:12px;height:12px;"></i> Copy</button>
-          <button id="cc-dl" class="btn secondary"><i data-lucide="download" style="width:12px;height:12px;"></i> .html</button>
+        <div class="row-between" style="flex-wrap:wrap;margin-bottom:8px;">
+          <div class="cc-tabs">
+            <button class="cc-tab active" data-cc-mode="split">Split</button>
+            <button class="cc-tab" data-cc-mode="preview">Preview</button>
+            <button class="cc-tab" data-cc-mode="code">Code</button>
+          </div>
+          <div style="display:flex;gap:5px;flex-wrap:wrap;">
+            <button id="cc-run" class="btn"><i data-lucide="play" style="width:12px;height:12px;"></i> Run</button>
+            <button id="cc-autofix" class="btn danger"><i data-lucide="wrench" style="width:12px;height:12px;"></i> Auto-Fix</button>
+            <button id="cc-copy" class="btn secondary"><i data-lucide="copy" style="width:12px;height:12px;"></i></button>
+            <button id="cc-dl" class="btn secondary"><i data-lucide="download" style="width:12px;height:12px;"></i></button>
+          </div>
         </div>
-        <div class="code-canvas-split">
+        <div class="code-canvas-split" id="cc-split">
           <textarea id="cc-editor" class="code-editor-area" spellcheck="false"></textarea>
           <iframe id="cc-preview" class="code-preview-frame" sandbox="allow-scripts allow-modals"></iframe>
         </div>
@@ -2823,6 +2912,21 @@ ${txt}`);
       }
 
       win.querySelector('#cc-run').addEventListener('click', runPreview);
+      // Auto-run preview live on every edit (Gemini Canvas feel!)
+      let ccAutoRunTimer = null;
+      editor.addEventListener('input', () => {
+        clearTimeout(ccAutoRunTimer);
+        statusEl.textContent = 'Updating live preview...';
+        ccAutoRunTimer = setTimeout(runPreview, 360);
+      });
+      const splitEl = win.querySelector('#cc-split');
+      win.querySelectorAll('[data-cc-mode]').forEach(tb => tb.addEventListener('click', () => {
+        win.querySelectorAll('[data-cc-mode]').forEach(x => x.classList.remove('active'));
+        tb.classList.add('active');
+        splitEl.classList.remove('mode-code', 'mode-preview');
+        if (tb.dataset.ccMode === 'code') splitEl.classList.add('mode-code');
+        if (tb.dataset.ccMode === 'preview') splitEl.classList.add('mode-preview');
+      }));
       win.querySelector('#cc-autofix').addEventListener('click', () => autoFix(false));
       win.querySelector('#cc-gen').addEventListener('click', () => generateCode());
       promptInp.addEventListener('keydown', e => { if (e.key === 'Enter') generateCode(); });
@@ -3273,19 +3377,21 @@ ${txt}`);
       return String(str || '').toLowerCase().replace(/[^a-z0-9\u0600-\u06FF\s]/g, ' ').replace(/\s+/g, ' ').trim();
     }
 
+    const ECHO_STOP = new Set(['i','a','the','is','to','in','it','on','of','and','or','hi','hey','ok','yes','no','you','me','my','up','go']);
     function isSelfEcho(heard) {
       const h = normEcho(heard);
       if (!h) return true;
-      const inCooldown = state.isSpeaking || (Date.now() - state.lastSpokenEndAt < 2200);
+      // Only guard while speaking or within 1.1s after TTS stops
+      const inCooldown = state.isSpeaking || (Date.now() - state.lastSpokenEndAt < 1100);
       if (!inCooldown || !state.lastSpokenText) return false;
       const s = normEcho(state.lastSpokenText);
       if (!s) return false;
-      if (s.includes(h) || h.includes(s)) return true;
-      const hWords = h.split(' ').filter(w => w.length > 1);
-      if (!hWords.length) return false;
+      if (h.length >= 12 && s.includes(h)) return true;
+      const hWords = h.split(' ').filter(w => w.length > 2 && !ECHO_STOP.has(w));
+      if (hWords.length < 2) return false;
       const sSet = new Set(s.split(' '));
       const overlap = hWords.filter(w => sSet.has(w)).length / hWords.length;
-      return overlap >= 0.45;
+      return overlap >= 0.72;
     }
 
     function finishSpeaking() {
@@ -3341,9 +3447,75 @@ ${txt}`);
     /* ============================================================
        16. AGENT ROUTER (With Thinking Phrases & History Logging)
     ============================================================ */
+
+    /* ============================================================
+       VOICE GAME COMMANDS (Play Snake, Tic-Tac-Toe, Connect 4, Chess & Memory hands-free!)
+    ============================================================ */
+    function handleVoiceGameCommand(text) {
+      const l = text.toLowerCase().trim();
+      // Global restart command when any game window is open
+      if (/(restart|new game|reset game|إعادة|لعبة جديدة)/i.test(l)) {
+        const gWin = openWindows.snake || openWindows.ttt || openWindows.connect4 || openWindows.chess || openWindows.memory;
+        if (gWin) {
+          const btn = gWin.querySelector('#sn-r, #ttt-r, #c4-r, #ch-r, #mm-r');
+          if (btn) { btn.click(); showCaption('New game started!', 'Game'); return true; }
+        }
+      }
+      // Snake directions by voice
+      if (openWindows.snake) {
+        if (/(^up$|go up|move up|فوق)/i.test(l)) { openWindows.snake.querySelector('[data-d="U"]')?.click(); return true; }
+        if (/(^down$|go down|move down|تحت)/i.test(l)) { openWindows.snake.querySelector('[data-d="D"]')?.click(); return true; }
+        if (/(^left$|go left|move left|يسار|شمال)/i.test(l)) { openWindows.snake.querySelector('[data-d="L"]')?.click(); return true; }
+        if (/(^right$|go right|move right|يمين)/i.test(l)) { openWindows.snake.querySelector('[data-d="R"]')?.click(); return true; }
+      }
+      // Tic-Tac-Toe cells by voice (1-9 or position words)
+      if (openWindows.ttt) {
+        const map = { 'top left':0, 'top center':1, 'top middle':1, 'top right':2, 'middle left':3, 'left':3, 'center':4, 'middle':4, 'middle right':5, 'right':5, 'bottom left':6, 'bottom center':7, 'bottom middle':7, 'bottom right':8, 'وسط':4, 'فوق يمين':2, 'فوق يسار':0, 'تحت يمين':8, 'تحت يسار':6 };
+        let idx = -1;
+        const num = l.match(/\b([1-9])\b/);
+        if (num) idx = parseInt(num[1], 10) - 1;
+        else { for (const [k, v] of Object.entries(map)) if (l.includes(k)) { idx = v; break; } }
+        if (idx >= 0) {
+          const cell = openWindows.ttt.querySelector(`.ttt-cell[data-i="${idx}"]`);
+          if (cell && !cell.disabled) { cell.click(); return true; }
+        }
+      }
+      // Connect 4 columns by voice (1-7)
+      if (openWindows.connect4) {
+        const m = l.match(/(?:col(?:umn)?|عمود)?\s*\b([1-7])\b/i);
+        if (m) {
+          const col = parseInt(m[1], 10) - 1;
+          const cell = openWindows.connect4.querySelector(`.c4-cell[data-c="${col}"]`);
+          if (cell) { cell.click(); return true; }
+        }
+      }
+      // Memory cards by voice (1-16)
+      if (openWindows.memory) {
+        const m = l.match(/(?:card|flip|بطاقة|رقم)?\s*\b(1[0-6]|[1-9])\b/i);
+        if (m) {
+          const i = parseInt(m[1], 10) - 1;
+          const c = openWindows.memory.querySelector(`.mem-card[data-i="${i}"]`);
+          if (c) { c.click(); return true; }
+        }
+      }
+      // Chess moves by voice (e.g. "e2 to e4" or "e2 e4")
+      if (openWindows.chess) {
+        const m = l.match(/([a-h][1-8])\s*(?:to|إلى|الى)?\s*([a-h][1-8])/i);
+        if (m) {
+          const parseSq = sq => [8 - parseInt(sq[1], 10), sq.toLowerCase().charCodeAt(0) - 97];
+          const [sr, sc] = parseSq(m[1]), [dr, dc] = parseSq(m[2]);
+          const sEl = openWindows.chess.querySelector(`.chess-sq[data-r="${sr}"][data-c="${sc}"]`);
+          const dEl = openWindows.chess.querySelector(`.chess-sq[data-r="${dr}"][data-c="${dc}"]`);
+          if (sEl && dEl) { sEl.click(); setTimeout(() => dEl.click(), 120); return true; }
+        }
+      }
+      return false;
+    }
+
     async function handleUserRequest(rawText, attachedFile = null) {
       const text = (rawText || '').trim();
       if (!text && !attachedFile) return;
+      if (!attachedFile && handleVoiceGameCommand(text)) return;
 
       logHistory('user', text || `[File: ${attachedFile.name}]`);
       // React with emotion based on user message before thinking
@@ -3507,7 +3679,11 @@ ${txt}`);
         if (pendingVoiceText.trim()) flushPendingVoice();
         if (state.voiceActive) setTimeout(() => { try { recognition.lang = LANG_BCP47[detectLang()] || 'en-US'; recognition.start(); } catch (_) {} }, 250);
       };
-      recognition.onerror = () => {};
+      recognition.onerror = (ev) => {
+        if (ev && (ev.error === 'not-allowed' || ev.error === 'service-not-allowed')) {
+          showToast('Allow microphone access for voice chat');
+        }
+      };
       try { recognition.start(); } catch (_) {}
     }
 
@@ -3844,6 +4020,10 @@ ${txt}`);
       bindUI();
       initMascot3D();
       setTimeout(() => { startVoiceEngine(); showCaption(t('greeting'), 'Menteo', 6500); }, 450);
+      window.addEventListener('pointerdown', () => {
+        if (state.voiceActive && !recognition) startVoiceEngine();
+        else if (state.voiceActive && recognition) { try { recognition.start(); } catch (_) {} }
+      }, { once: true });
     });
   })();
   </script>
