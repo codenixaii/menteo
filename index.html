@@ -8,6 +8,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script src="https://js.puter.com/v2/" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer></script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Cairo:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
 
@@ -1047,6 +1048,17 @@
     .rps-btn { flex:1; display:flex; flex-direction:column; align-items:center; gap:6px; padding:14px 8px; border-radius:12px; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.12); color:#f3f0ff; cursor:pointer; transition:all 0.15s; }
     .rps-btn:hover { background:rgba(var(--accent-rgb),0.24); border-color:rgba(var(--accent-rgb),0.6); transform:translateY(-2px); }
     .rps-btn svg { width:22px; height:22px; }
+    @keyframes menteoCardIn { from { opacity:0; transform:translateY(10px) scale(0.985); } to { opacity:1; transform:translateY(0) scale(1); } }
+    .llm-row { animation: menteoCardIn 0.28s cubic-bezier(0.22,1,0.36,1) both; }
+    .chat-file-card { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:11px 13px; margin-top:8px; border-radius:14px; background:rgba(var(--accent-rgb),0.13); border:1px solid rgba(var(--accent-rgb),0.4); backdrop-filter:blur(12px); }
+    .chat-file-meta { display:flex; align-items:center; gap:10px; min-width:0; flex:1; }
+    .chat-file-icon { width:36px; height:36px; border-radius:10px; background:rgba(var(--accent-rgb),0.24); display:flex; align-items:center; justify-content:center; color:#f3f0ff; flex-shrink:0; }
+    .chat-file-actions { display:flex; gap:5px; flex-shrink:0; }
+    .chat-choices-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(112px, 1fr)); gap:6px; margin-top:9px; }
+    .chat-choice-btn { display:inline-flex; align-items:center; justify-content:center; gap:6px; padding:8px 10px; border-radius:11px; background:rgba(255,255,255,0.06); border:1px solid rgba(var(--accent-rgb),0.32); color:#f3f0ff; font-size:12px; font-weight:500; cursor:pointer; transition:all 0.16s ease; }
+    .chat-choice-btn:hover { background:rgba(var(--accent-rgb),0.28); border-color:rgba(var(--accent-rgb),0.75); transform:translateY(-1px); }
+    .chat-choice-btn svg { width:13px; height:13px; color:var(--accent); }
+    .sleep-badge { opacity:0.82; }
     .breath-ring { width:126px; height:126px; border-radius:50%; margin:14px auto; display:flex; align-items:center; justify-content:center; border:3px solid rgba(var(--accent-rgb),0.75); background:radial-gradient(circle, rgba(var(--accent-rgb),0.25) 0%, rgba(var(--accent-rgb),0.04) 70%); transition:transform 3.8s ease-in-out; font-size:13px; font-weight:600; color:#f3f0ff; }
     @media (max-width: 520px) {
       .nixoora-btn { padding: 0 10px; font-size: 11.5px; height: 32px; }
@@ -1618,6 +1630,8 @@
       isThinking: false,
       isSpeaking: false,
       echoMuted: false,
+      isSleeping: false,
+      lastActivityAt: Date.now(),
       dockVisible: true,
       theme: 'core',
       location: { city: 'Cairo', country: 'Egypt', code: 'EG', lat: 30.0444, lng: 31.2357, tz: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Africa/Cairo' },
@@ -1710,15 +1724,17 @@
       showCaption(c.title, 'Chat');
     }
 
-    function logHistory(role, text, tag = '') {
-      if (!text || !text.trim()) return;
+    function logHistory(role, text, tag = '', extra = null) {
+      if ((!text || !text.trim()) && !extra) return;
       const entry = {
         id: Date.now() + Math.random(),
         role,
-        text: text.trim().slice(0, 1400),
+        text: (text || '').trim().slice(0, 1400),
         tag,
         time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
       };
+      if (extra && extra.file) entry.file = extra.file;
+      if (extra && extra.choices) entry.choices = extra.choices;
       state.history.unshift(entry);
       if (state.history.length > 120) state.history.length = 120;
       const conv = ensureActiveConv();
@@ -1770,7 +1786,11 @@
       tasks:     { label: 'Focus',   accent: '#818cf8', accent2: '#c084fc', rgb: '129, 140, 248',rgb2: '192, 132, 252', bg0: '#08061a', bg1: '#141038', ball: 0x6366f1, rim: 0xa5b4fc },
       games:     { label: 'Play',    accent: '#ec4899', accent2: '#8b5cf6', rgb: '236, 72, 153', rgb2: '139, 92, 246',  bg0: '#120516', bg1: '#260b30', ball: 0x9333ea, rim: 0xf472b6 },
       time:      { label: 'Clock',   accent: '#38bdf8', accent2: '#818cf8', rgb: '56, 189, 248', rgb2: '129, 140, 248', bg0: '#040a18', bg1: '#0c1d3d', ball: 0x6d28d9, rim: 0x38bdf8 },
-      files:     { label: 'Code',    accent: '#8b5cf6', accent2: '#22d3ee', rgb: '139, 92, 246', rgb2: '34, 211, 238',  bg0: '#070414', bg1: '#130b2d', ball: 0x7c3aed, rim: 0x67e8f9 }
+      files:     { label: 'Code',    accent: '#8b5cf6', accent2: '#22d3ee', rgb: '139, 92, 246', rgb2: '34, 211, 238',  bg0: '#070414', bg1: '#130b2d', ball: 0x7c3aed, rim: 0x67e8f9 },
+      sleep:     { label: 'Sleep',   accent: '#6366f1', accent2: '#334155', rgb: '99, 102, 241', rgb2: '51, 65, 85',    bg0: '#03030a', bg1: '#0a0b1d', ball: 0x312e81, rim: 0x6366f1 },
+      focus:     { label: 'Deep',    accent: '#14b8a6', accent2: '#0ea5e9', rgb: '20, 184, 166', rgb2: '14, 165, 233',  bg0: '#030f0e', bg1: '#072220', ball: 0x0f766e, rim: 0x2dd4bf },
+      creative:  { label: 'Create',  accent: '#d946ef', accent2: '#f43f5e', rgb: '217, 70, 239', rgb2: '244, 63, 94',   bg0: '#110414', bg1: '#24082c', ball: 0x86198f, rim: 0xf0abfc },
+      celebrate: { label: 'Yay',     accent: '#f59e0b', accent2: '#ec4899', rgb: '245, 158, 11', rgb2: '236, 72, 153',  bg0: '#140c03', bg1: '#291705', ball: 0xb45309, rim: 0xfbbf24 }
     };
 
 
@@ -1792,6 +1812,8 @@
         eyesSvg = `<ellipse cx="22" cy="30" rx="6" ry="10" fill="#fff"/><ellipse cx="42" cy="30" rx="6" ry="10" fill="#fff"/>`;
       } else if (emo === 'alert') {
         eyesSvg = `<ellipse cx="22" cy="32" rx="6" ry="5" fill="#fff" transform="rotate(-12 22 32)"/><ellipse cx="42" cy="32" rx="6" ry="5" fill="#fff" transform="rotate(12 42 32)"/>`;
+      } else if (emo === 'sleep') {
+        eyesSvg = `<line x1="16" y1="32" x2="28" y2="32" stroke="#fff" stroke-width="3" stroke-linecap="round"/><line x1="36" y1="32" x2="48" y2="32" stroke="#fff" stroke-width="3" stroke-linecap="round"/>`;
       } else if (emo === 'sad') {
         eyesSvg = `<ellipse cx="22" cy="35" rx="5" ry="5.5" fill="#fff" transform="rotate(14 22 35)"/><ellipse cx="42" cy="35" rx="5" ry="5.5" fill="#fff" transform="rotate(-14 42 35)"/>`;
       } else {
@@ -2020,17 +2042,17 @@
           mascot3D.emotionTimer = Math.max(0, mascot3D.emotionTimer - dt);
           if (mascot3D.emotionTimer === 0 && !state.isThinking && !state.isSpeaking) mascot3D.emotion = 'neutral';
         }
-        const emo = state.isThinking ? 'thinking' : (state.isSpeaking ? 'speaking' : mascot3D.emotion);
+        const emo = state.isThinking ? 'thinking' : (state.isSpeaking ? 'speaking' : (state.isSleeping ? 'sleep' : mascot3D.emotion));
 
-        // Hop impulse on happy/excited/surprised reactions
+        // Hop impulse on happy/excited/surprised/celebrate reactions
         let hopY = 0;
         if (mascot3D.hopTimer > 0) {
           mascot3D.hopTimer = Math.max(0, mascot3D.hopTimer - dt);
-          hopY = Math.sin((mascot3D.hopTimer / 0.65) * Math.PI) * 0.22;
+          hopY = Math.sin((mascot3D.hopTimer / 0.65) * Math.PI) * 0.24;
         }
 
         const yOff = isPip ? 0 : 0.36;
-        let tRotZ = 0, tRotY = 0, tScale = 1.0;
+        let tRotX = 0, tRotZ = 0, tRotY = 0, tScale = 1.0;
         let tEyeX = mascot3D.lookX, tEyeY = 0.10 + mascot3D.lookY;
         let tEyeSX = 1.0, tEyeSY = 1.0, tLeftZ = 0, tRightZ = 0;
 
@@ -2064,19 +2086,40 @@
         } else if (emo === 'surprised') {
           root.position.y = yOff + hopY; tScale = 1.07;
           tEyeSY = 1.32; tEyeSX = 1.24; tEyeY = 0.16;
+        } else if (emo === 'sleep') {
+          mSX = 0.58; mSY = 0.85; mY = -0.29; mRZ = 0;
         } else if (emo === 'alert') {
           root.position.y = yOff + Math.sin(t * 6.0) * 0.04;
           tScale = 1.0 + Math.sin(t * 8.0) * 0.035;
           tEyeSY = 0.68; tEyeSX = 1.15; tLeftZ = -0.16; tRightZ = 0.16;
+        } else if (emo === 'sleep') {
+          // Calm slow deep breathing & gentle sleepy head droop
+          root.position.y = yOff - 0.11 + Math.sin(t * 0.85) * 0.045;
+          tRotX = 0.18 + Math.sin(t * 0.85) * 0.035;
+          tRotZ = 0.08 + Math.sin(t * 0.45) * 0.03;
+          tRotY = Math.sin(t * 0.35) * 0.06;
+          tScale = 0.96 + Math.sin(t * 0.85) * 0.032;
+          tEyeX = 0; tEyeY = 0.02;
+          tEyeSY = 0.11; tEyeSX = 1.18;
+          tLeftZ = -0.03; tRightZ = 0.03;
         } else if (emo === 'sad') {
           root.position.y = yOff - 0.09 + Math.sin(t * 1.1) * 0.03;
-          tRotZ = -0.05; tEyeY = 0.01; tEyeSY = 0.68;
+          tRotX = 0.11; tRotZ = -0.05; tEyeY = 0.01; tEyeSY = 0.68;
           tLeftZ = 0.22; tRightZ = -0.22;
         } else {
-          root.position.y = yOff + hopY + Math.sin(t * 1.5) * 0.06;
-          tRotZ = Math.sin(t * 0.8) * 0.02; tRotY = Math.sin(t * 0.55) * 0.06;
+          // Polished figure-8 idle drift
+          root.position.y = yOff + hopY + Math.sin(t * 1.45) * 0.065;
+          tRotX = Math.sin(t * 0.9) * 0.025;
+          tRotZ = Math.sin(t * 0.72) * 0.028;
+          tRotY = Math.sin(t * 0.52) * 0.075;
+          tScale = 1.0 + Math.sin(t * 1.45) * 0.014;
         }
 
+        if (emo === 'speaking') { tRotX = Math.sin(t * 6.5) * 0.045; }
+        else if (emo === 'thinking') { tRotX = -0.09 + Math.sin(t * 1.2) * 0.03; }
+        else if (emo === 'happy' || emo === 'excited') { tRotX = -0.04 + Math.sin(t * 4.2) * 0.035; }
+
+        root.rotation.x += (tRotX - root.rotation.x) * 0.12;
         root.rotation.z += (tRotZ - root.rotation.z) * 0.14;
         root.rotation.y += (tRotY - root.rotation.y) * 0.12;
         const curS = ballMesh.scale.x + (tScale - ballMesh.scale.x) * 0.18;
@@ -2404,14 +2447,33 @@
        9. VISOR GAMES OVERLAY & ORGANIZED TOOLS LAUNCHER
     ============================================================ */
     function showVisorGames(show = true) {
-      const ov = document.getElementById('visor-games-overlay');
-      if (!ov) return;
-      ov.classList.toggle('visible', show);
-      mascot3D.setEyesVisible(!show);
       if (show) {
+        wakeMascot();
         setAgentTheme('games');
+        mascot3D.setEmotion('excited', 3.2);
         playChime('tap');
-        showCaption(state.lang === 'ar' ? 'اختر لعبة من واجهة مينتيو.' : 'Select a game directly from Menteo\'s visor.', 'Menteo');
+        const ov = document.getElementById('visor-games-overlay');
+        if (ov) ov.classList.remove('visible');
+        mascot3D.setEyesVisible(true);
+        setChatStage(true);
+        logHistory('ai', state.lang === 'ar' ? 'اختر لعبة للبدء:' : 'Choose a game to play (click or say its name):', 'Games', {
+          choices: [
+            { label: 'Tic-Tac-Toe', icon: 'grid-3x3', game: 'ttt' },
+            { label: 'Chess', icon: 'crown', game: 'chess' },
+            { label: 'Snake', icon: 'zap', game: 'snake' },
+            { label: 'Memory', icon: 'layers', game: 'memory' },
+            { label: 'Connect 4', icon: 'circle-dot', game: 'connect4' },
+            { label: 'RPS', icon: 'hand', game: 'rps' },
+            { label: '2048', icon: 'hash', game: 'g2048' },
+            { label: 'Guess', icon: 'target', game: 'guess' },
+            { label: 'Code Lab', icon: 'code-2', game: 'code' }
+          ]
+        });
+        renderLLMChat();
+      } else {
+        const ov = document.getElementById('visor-games-overlay');
+        if (ov) ov.classList.remove('visible');
+        mascot3D.setEyesVisible(true);
       }
     }
 
@@ -2576,6 +2638,113 @@ ${txt}`);
       win.querySelector('#nt-add').addEventListener('click', () => { const v = inp.value.trim(); if (!v) return; notes.unshift({ id: Date.now(), text: v }); inp.value = ''; saveN(); render(); playChime('move'); mascot3D.setEmotion('happy', 2); });
     }
 
+    /* ============================================================
+       DOCUMENT & PDF GENERATOR (Shows interactive cards right in chat!)
+    ============================================================ */
+    window.__menteoFiles = window.__menteoFiles || {};
+
+    function wakeMascot() {
+      state.lastActivityAt = Date.now();
+      if (state.isSleeping) {
+        state.isSleeping = false;
+        setAgentTheme('core');
+        mascot3D.setEmotion('surprised', 1.4);
+        updateStatusUI();
+      }
+    }
+
+    async function generateAndShowDoc(kind = 'pdf', rawTitle = 'Document', rawContent = '') {
+      wakeMascot();
+      setAgentTheme('creative');
+      mascot3D.setEmotion('happy', 3.2);
+      const isPdf = String(kind).toLowerCase() === 'pdf';
+      const title = (rawTitle || 'Menteo Document').trim().slice(0, 80);
+      const safeName = title.replace(/[^a-z0-9\u0600-\u06FF-_ ]+/gi, '').trim().replace(/\s+/g, '_') || 'menteo-doc';
+      const bodyText = (rawContent || `Generated by Menteo AI on ${new Date().toLocaleDateString()}.`).trim();
+      const id = 'doc_' + Date.now() + '_' + Math.floor(Math.random() * 999);
+      let blob, ext, mime;
+
+      if (isPdf) {
+        ext = 'pdf'; mime = 'application/pdf';
+        if (window.jspdf && window.jspdf.jsPDF) {
+          const { jsPDF } = window.jspdf;
+          const doc = new jsPDF({ unit: 'pt', format: 'a4' });
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(20);
+          doc.setTextColor(76, 29, 149);
+          doc.text(title, 48, 62, { maxWidth: 500 });
+          doc.setDrawColor(168, 85, 247);
+          doc.setLineWidth(1.5);
+          doc.line(48, 76, 547, 76);
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(11.5);
+          doc.setTextColor(30, 41, 59);
+          const lines = doc.splitTextToSize(bodyText, 498);
+          let y = 104;
+          for (const ln of lines) {
+            if (y > 780) { doc.addPage(); y = 56; }
+            doc.text(ln, 48, y);
+            y += 17;
+          }
+          doc.setFontSize(9);
+          doc.setTextColor(120, 130, 145);
+          doc.text(`Created with Menteo · ${new Date().toLocaleString()}`, 48, 812);
+          blob = doc.output('blob');
+        } else {
+          blob = new Blob([`${title}\n${'='.repeat(30)}\n\n${bodyText}`], { type: 'text/plain;charset=utf-8' });
+          ext = 'txt';
+        }
+      } else {
+        ext = 'doc'; mime = 'application/msword';
+        const htmlDoc = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${escapeHtml(title)}</title><style>body{font-family:Calibri,Arial,sans-serif;line-height:1.6;color:#1e293b;margin:40px;}h1{color:#4c1d95;border-bottom:2px solid #a855f7;padding-bottom:8px;}p{white-space:pre-wrap;font-size:12pt;}footer{margin-top:36px;font-size:9pt;color:#64748b;}</style></head><body><h1>${escapeHtml(title)}</h1><p>${escapeHtml(bodyText)}</p><footer>Created with Menteo · ${new Date().toLocaleString()}</footer></body></html>`;
+        blob = new Blob(['\ufeff', htmlDoc], { type: mime });
+      }
+
+      const filename = `${safeName}.${ext}`;
+      const sizeKb = Math.max(1, Math.round(blob.size / 1024));
+      const url = URL.createObjectURL(blob);
+      window.__menteoFiles[id] = { id, kind: ext, title, filename, url, size: `${sizeKb} KB`, text: bodyText };
+
+      setChatStage(true);
+      logHistory('ai', `Generated ${ext.toUpperCase()} file: ${title}`, 'Document', {
+        file: { id, kind: ext, title, filename, size: `${sizeKb} KB` }
+      });
+      renderLLMChat();
+      speakText(state.lang === 'ar' ? `تم إنشاء ملف ${ext.toUpperCase()}: ${title}` : `Done! I created your ${ext.toUpperCase()} file: ${title}.`);
+      return id;
+    }
+
+    function previewGeneratedDoc(id) {
+      const f = window.__menteoFiles[id];
+      if (!f) { showToast('File expired — regenerate to view'); return; }
+      const win = openFloatingWindow('docprev', f.filename, 'file-text', `
+        <div class="row-between" style="margin-bottom:8px;">
+          <span class="muted" style="font-size:11.5px;">${escapeHtml(f.title)} · ${f.size}</span>
+          <a href="${f.url}" download="${escapeHtml(f.filename)}" class="btn" style="text-decoration:none;display:inline-flex;align-items:center;gap:5px;padding:5px 10px;font-size:11.5px;"><i data-lucide="download" style="width:12px;height:12px;"></i><span>Download</span></a>
+        </div>
+        <div style="max-height:360px;overflow-y:auto;padding:14px;border-radius:10px;background:rgba(255,255,255,0.96);color:#0f172a;font-size:13px;line-height:1.65;white-space:pre-wrap;">${escapeHtml(f.text)}</div>
+      `, { width: 'min(94vw, 520px)' });
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function toolDocBuilder() {
+      setAgentTheme('creative');
+      const win = openFloatingWindow('docbuild', state.lang === 'ar' ? 'منشئ DOC / PDF' : 'DOC & PDF Builder', 'file-plus-2', `
+        <div style="display:flex;gap:6px;margin-bottom:8px;">
+          <input id="db-title" class="input" placeholder="Document title..." style="flex:1;" />
+          <select id="db-kind" class="input" style="width:88px;"><option value="pdf">PDF</option><option value="doc">DOC</option></select>
+        </div>
+        <textarea id="db-body" class="input" rows="5" placeholder="Write or paste your content..." style="margin-bottom:9px;"></textarea>
+        <button id="db-go" class="btn" style="width:100%;">Generate & Show in Chat</button>
+      `, { width: 'min(92vw, 400px)' });
+      win.querySelector('#db-go').addEventListener('click', () => {
+        const title = win.querySelector('#db-title').value.trim() || 'Menteo Document';
+        const kind = win.querySelector('#db-kind').value;
+        const body = win.querySelector('#db-body').value.trim() || 'Empty document created with Menteo.';
+        generateAndShowDoc(kind, title, body);
+      });
+    }
+
     function toolLauncher() {
       const html = `
         <div class="tools-section-title">${state.lang === 'ar' ? 'الإنتاجية والبرمجة' : 'Productivity & Code'}</div>
@@ -2584,6 +2753,7 @@ ${txt}`);
           <button class="tool-tile" data-open="timetable"><i data-lucide="calendar-clock"></i><span>${t('timetable')}</span></button>
           <button class="tool-tile" data-open="clock"><i data-lucide="clock"></i><span>${t('clock')}</span></button>
           <button class="tool-tile" data-open="code"><i data-lucide="code-2"></i><span>${t('codeCanvas')}</span></button>
+          <button class="tool-tile" data-open="docbuild"><i data-lucide="file-plus-2"></i><span>DOC / PDF</span></button>
           <button class="tool-tile" data-open="pomo"><i data-lucide="timer"></i><span>Focus Timer</span></button>
           <button class="tool-tile" data-open="notes"><i data-lucide="sticky-note"></i><span>Quick Notes</span></button>
           <button class="tool-tile" data-open="habits"><i data-lucide="flame"></i><span>Habits</span></button>
@@ -2630,6 +2800,7 @@ ${txt}`);
           else if (k === 'timetable') toolTimetable();
           else if (k === 'clock') toolClock();
           else if (k === 'code') toolCodeCanvas();
+          else if (k === 'docbuild') toolDocBuilder();
           else if (k === 'player') toolAudioPlayer();
           else if (k === 'audio') toolAudioStudio();
           else if (k === 'prayer') toolPrayerTimes();
@@ -4059,6 +4230,7 @@ ${txt}`);
         const h = (state.habits || []).find(x => x.name.toLowerCase().includes(parts[1].toLowerCase()));
         if (h && h.lastDay !== today) { h.streak = (h.streak || 0) + 1; h.lastDay = today; saveState(); if (openWindows.habits) toolHabits(); return `Checked habit: ${h.name}`; }
       }
+      if ((act === 'make_pdf' || act === 'make_doc') && parts[1]) { generateAndShowDoc(act === 'make_pdf' ? 'pdf' : 'doc', parts[1], parts.slice(2).join(' | ')); return `Created ${act === 'make_pdf' ? 'PDF' : 'DOC'}: ${parts[1]}`; }
       if (act === 'open_game' && parts[1]) { launchGame(parts[1]); return `Opened game: ${parts[1]}`; }
       if (act === 'open_tool' && parts[1]) {
         const m = { tasks:toolTasks, notes:toolNotes, timetable:toolTimetable, habits:toolHabits, pomo:toolPomodoro, calc:toolCalculator, weather:toolWeather, prayer:toolPrayerTimes, clock:toolClock, firstaid:toolFirstAid, emergency:toolEmergency, breathe:toolBreathing, passgen:toolPassGen, history:toolHistory, code:toolCodeCanvas, player:toolAudioPlayer, audio:toolAudioStudio };
@@ -4070,8 +4242,10 @@ ${txt}`);
     async function handleUserRequest(rawText, attachedFile = null) {
       const text = (rawText || '').trim();
       if (!text && !attachedFile) return;
+      wakeMascot();
       if (!attachedFile && handleVoiceGameCommand(text)) return;
 
+      setChatStage(true);
       logHistory('user', text || `[File: ${attachedFile.name}]`);
       // React with emotion based on user message before thinking
       if (/(thanks|thank you|awesome|great|love|nice|good job|شكرا|شكراً|رائع|ممتاز|حلو)/i.test(text)) mascot3D.setEmotion('happy', 4.5);
@@ -4101,6 +4275,15 @@ ${txt}`);
 
       if (/(^\/games\b|\bgames\b|want to play|let'?s play|show games|ألعاب|العاب|العب|نلعب)/i.test(lower)) {
         stopThinkingUX(); showVisorGames(true); return;
+      }
+      const docReq = text.match(/(?:create|generate|make|write|export|انشئ|اصنع|اكتب)\s+(?:a\s+)?(pdf|doc|docx|word)\s*(?:file|document|report)?\s*(?:about|on|for|titled|عن|بعنوان)?\s*(.*)/i);
+      if (docReq) {
+        const kind = docReq[1].toLowerCase() === 'pdf' ? 'pdf' : 'doc';
+        const topic = (docReq[2] || 'Summary Document').trim();
+        const aiBody = await askAI(`Write a clear, well-structured, concise ${kind.toUpperCase()} document body about "${topic}" in ${state.lang}. Plain text with clear headings and bullet points, no markdown asterisks.`);
+        stopThinkingUX();
+        await generateAndShowDoc(kind, topic.slice(0, 60), aiBody);
+        return;
       }
       if (/(^\/code\b|code canvas|write code|generate code|build a |create a website|code html|برمج|اكتب كود|اصنع موقع)/i.test(lower)) {
         const cleanP = text.replace(/^\/code\s*/i, '').trim();
@@ -4169,7 +4352,7 @@ ${txt}`);
       const visionNote = liveFrame ? ' (The user is sharing a live video/screen feed right now — answer using what you see in the image if relevant.)' : '';
       const recentCtx = state.history.slice(0, 6).reverse().map(m => `${m.role==='user'?'User':'Menteo'}: ${m.text}`).join('\n');
       const toolCtx = `User Tools Snapshot — Tasks (${state.tasks.length}): ${state.tasks.slice(0,5).map(x=>(x.done?'[x] ':'[ ] ')+x.text).join('; ') || 'none'} | Habits (${(state.habits||[]).length}): ${(state.habits||[]).slice(0,4).map(x=>x.name).join(', ') || 'none'} | Timetable (${state.timetable.length}): ${state.timetable.slice(0,4).map(x=>x.title+' '+x.day+' '+x.time).join('; ') || 'none'}.`;
-      const toolGuide = `You can directly execute actions inside the user's tools by appending ONE tag when needed: [TOOL:add_task|title], [TOOL:complete_task|title], [TOOL:add_note|text], [TOOL:add_event|title|Day|HH:MM], [TOOL:add_habit|name], [TOOL:check_habit|name], [TOOL:open_game|ttt/chess/snake/memory/connect4/rps/g2048/guess], [TOOL:open_tool|tasks/notes/timetable/habits/pomo/calc/weather/prayer/clock/firstaid/emergency/breathe/passgen/history/code].`;
+      const toolGuide = `You can directly execute actions inside the user's tools by appending ONE tag when needed: [TOOL:add_task|title], [TOOL:complete_task|title], [TOOL:add_note|text], [TOOL:add_event|title|Day|HH:MM], [TOOL:add_habit|name], [TOOL:check_habit|name], [TOOL:make_pdf|title|body], [TOOL:make_doc|title|body], [TOOL:open_game|ttt/chess/snake/memory/connect4/rps/g2048/guess], [TOOL:open_tool|tasks/notes/timetable/habits/pomo/calc/weather/prayer/clock/firstaid/emergency/breathe/passgen/history/code].`;
       const prompt = `You are Menteo, a warm, sharp AI agent by Codenix. Reply directly in ${state.lang}.${visionNote} ${toolCtx} ${toolGuide} Whenever you provide code, wrap it in a clean fenced code block (e.g. \`\`\`html ... \`\`\`).\nRecent context:\n${recentCtx}\nUser: ${text}`;
       setChatStage(true);
       const rawReply = await askAI(prompt, liveFrame);
@@ -4424,7 +4607,19 @@ ${txt}`);
       let callSec = 0;
       const timerEl = document.getElementById('call-timer');
       const fmtCall = (sec) => `${String(Math.floor(sec/60)).padStart(2,'0')}:${String(sec%60).padStart(2,'0')}`;
-      setInterval(() => { callSec++; if (timerEl) timerEl.textContent = fmtCall(callSec); }, 1000);
+      setInterval(() => {
+        callSec++;
+        if (timerEl) timerEl.textContent = fmtCall(callSec);
+        if (!state.isSleeping && !state.isThinking && !state.isSpeaking && (Date.now() - state.lastActivityAt > 60000)) {
+          state.isSleeping = true;
+          setAgentTheme('sleep');
+          mascot3D.emotion = 'sleep';
+          updateStatusUI();
+          const stTxt = document.getElementById('status-text');
+          if (stTxt) stTxt.textContent = state.lang === 'ar' ? 'نائم' : 'Sleeping';
+        }
+      }, 1000);
+      ['pointerdown', 'keydown'].forEach(ev => window.addEventListener(ev, () => wakeMascot(), { passive: true }));
 
       document.getElementById('vc-camera')?.addEventListener('click', toggleCamera);
       document.getElementById('vc-screen')?.addEventListener('click', shareScreen);
@@ -4524,10 +4719,31 @@ ${txt}`);
         if (m.role === 'user') {
           return `<div class="llm-row user"><div class="llm-bubble-user">${escapeHtml(m.text)}</div></div>`;
         }
+        let extraHtml = '';
+        if (m.file) {
+          const isPdf = m.file.kind === 'pdf';
+          extraHtml += `<div class="chat-file-card">
+            <div class="chat-file-meta">
+              <div class="chat-file-icon"><i data-lucide="${isPdf ? 'file-text' : 'file-type-2'}" style="width:18px;height:18px;"></i></div>
+              <div style="min-width:0;">
+                <div style="font-size:12.5px;font-weight:600;color:#f3f0ff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(m.file.filename)}</div>
+                <div class="muted" style="font-size:11px;">${m.file.kind.toUpperCase()} · ${escapeHtml(m.file.size || '')}</div>
+              </div>
+            </div>
+            <div class="chat-file-actions">
+              <button class="mini-btn" data-doc-prev="${m.file.id}"><i data-lucide="eye" style="width:11px;height:11px;"></i><span>View</span></button>
+              <button class="mini-btn" data-doc-dl="${m.file.id}" style="background:rgba(var(--accent-rgb),0.28);color:#fff;"><i data-lucide="download" style="width:11px;height:11px;"></i></button>
+            </div>
+          </div>`;
+        }
+        if (Array.isArray(m.choices) && m.choices.length) {
+          extraHtml += `<div class="chat-choices-grid">${m.choices.map(c => `<button class="chat-choice-btn" data-chat-game="${escapeHtml(c.game || '')}"><i data-lucide="${escapeHtml(c.icon || 'play')}"></i><span>${escapeHtml(c.label)}</span></button>`).join('')}</div>`;
+        }
         return `<div class="llm-row ai">
           <div class="llm-avatar-orb"></div>
           <div class="llm-ai-body">
             <div>${formatAIMarkdown(m.text)}</div>
+            ${extraHtml}
             <div class="llm-msg-actions">
               <button class="mini-btn" data-msg-copy="${escapeHtml(m.text).slice(0,500)}"><i data-lucide="copy" style="width:11px;height:11px;"></i></button>
               <button class="mini-btn" data-msg-speak="${escapeHtml(m.text).slice(0,500)}"><i data-lucide="volume-2" style="width:11px;height:11px;"></i></button>
@@ -4559,6 +4775,17 @@ ${txt}`);
         showToast('Copied');
       }));
       box.querySelectorAll('[data-msg-speak]').forEach(btn => btn.addEventListener('click', () => speakText(btn.dataset.msgSpeak)));
+      box.querySelectorAll('[data-doc-prev]').forEach(btn => btn.addEventListener('click', () => previewGeneratedDoc(btn.dataset.docPrev)));
+      box.querySelectorAll('[data-doc-dl]').forEach(btn => btn.addEventListener('click', () => {
+        const f = window.__menteoFiles[btn.dataset.docDl];
+        if (!f) { showToast('File expired — regenerate to download'); return; }
+        const a = document.createElement('a'); a.href = f.url; a.download = f.filename; a.click();
+        showToast('Downloading ' + f.filename);
+      }));
+      box.querySelectorAll('[data-chat-game]').forEach(btn => btn.addEventListener('click', () => {
+        const g = btn.dataset.chatGame;
+        if (g) launchGame(g);
+      }));
 
       box.scrollTop = box.scrollHeight;
       if (window.lucide) lucide.createIcons();
