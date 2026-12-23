@@ -1681,6 +1681,7 @@
       if (currentAudioEl) { try { currentAudioEl.pause(); currentAudioEl.currentTime = 0; } catch (_) {} currentAudioEl = null; }
       if ('speechSynthesis' in window) { try { speechSynthesis.cancel(); } catch (_) {} }
       state.isSpeaking = false;
+      state.lastSpokenEndAt = Date.now();
       mascot3D.setEmotion('surprised', 1.6);
       updateStatusUI();
       showToast(state.lang === 'ar' ? 'أستمع لك الآن...' : 'Interrupted — listening...');
@@ -2647,6 +2648,45 @@ ${txt}`);
 </body>
 </html>`;
 
+    function ensureRunnablePreview(code, lang = '') {
+      const l = (lang || '').toLowerCase();
+      if (/<html|<body|<!doctype/i.test(code)) return code;
+      if (l === 'css') {
+        return `<!DOCTYPE html><html><head><style>${code}</style></head><body style="font-family:system-ui;padding:24px;background:#0b0618;color:#f8fafc;"><div class="preview">CSS Preview</div></body></html>`;
+      }
+      if (l === 'js' || l === 'javascript' || l === 'ts' || l === 'typescript') {
+        return `<!DOCTYPE html><html><head><style>body{font-family:ui-monospace,monospace;padding:18px;background:#0b0618;color:#e9d5ff;}</style></head><body><div id="out">Running JS... Check console below.</div><script>try{${code}}catch(e){console.error(e.message);}<\/script></body></html>`;
+      }
+      if (/<[a-z][\s\S]*>/i.test(code)) {
+        return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>body{font-family:system-ui;margin:0;padding:16px;background:#0b0618;color:#f8fafc;}</style></head><body>${code}</body></html>`;
+      }
+      return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>body{font-family:ui-monospace,monospace;margin:0;padding:16px;background:#070414;color:#d8b4fe;white-space:pre-wrap;font-size:12.5px;}</style></head><body>${escapeHtml(code)}</body></html>`;
+    }
+
+    async function showGeneratedCodeInCanvas(rawCode, lang = '', sourceLabel = 'Generated Code') {
+      const runnable = ensureRunnablePreview(rawCode, lang);
+      await toolCodeCanvas('');
+      const cw = openWindows.code;
+      if (!cw) return;
+      const ed = cw.querySelector('#cc-editor');
+      const st = cw.querySelector('#cc-status');
+      const cb = cw.querySelector('#cc-console');
+      if (ed) ed.value = runnable;
+      if (cb) cb.innerHTML = `<div class="console-line log">Loaded ${escapeHtml(sourceLabel)} — running live preview...</div>`;
+      cw.querySelector('#cc-run').click();
+      setTimeout(() => {
+        if (activeCodeErrors.length > 0) {
+          cw.querySelector('#cc-autofix').click();
+        } else {
+          if (st) st.textContent = 'Done — live preview ready (0 errors)';
+          playChime('done');
+          mascot3D.setEmotion('happy', 4.5);
+          showCaption(t('done'), t('codeCanvas'));
+          speakText(t('done'));
+        }
+      }, 900);
+    }
+
     function extractCodeBlock(text) {
       const m = String(text || '').match(/```(?:html|htm|xml|svg)?\s*([\s\S]*?)```/i);
       return m ? m[1].trim() : (text || '').trim();
@@ -3222,11 +3262,48 @@ ${txt}`);
     }
 
     let currentAudioEl = null;
+
+    /* ============================================================
+       ACOUSTIC ECHO SHIELD (Prevents Menteo from hearing & replying to itself!)
+    ============================================================ */
+    state.lastSpokenText = '';
+    state.lastSpokenEndAt = 0;
+
+    function normEcho(str) {
+      return String(str || '').toLowerCase().replace(/[^a-z0-9\u0600-\u06FF\s]/g, ' ').replace(/\s+/g, ' ').trim();
+    }
+
+    function isSelfEcho(heard) {
+      const h = normEcho(heard);
+      if (!h) return true;
+      const inCooldown = state.isSpeaking || (Date.now() - state.lastSpokenEndAt < 2200);
+      if (!inCooldown || !state.lastSpokenText) return false;
+      const s = normEcho(state.lastSpokenText);
+      if (!s) return false;
+      if (s.includes(h) || h.includes(s)) return true;
+      const hWords = h.split(' ').filter(w => w.length > 1);
+      if (!hWords.length) return false;
+      const sSet = new Set(s.split(' '));
+      const overlap = hWords.filter(w => sSet.has(w)).length / hWords.length;
+      return overlap >= 0.45;
+    }
+
+    function finishSpeaking() {
+      state.isSpeaking = false;
+      state.lastSpokenEndAt = Date.now();
+      pendingVoiceText = '';
+      clearTimeout(voiceSilenceTimer);
+      updateStatusUI();
+    }
+
     async function speakText(text) {
       if (!state.ttsEnabled || !text) return;
       const bcp47 = LANG_BCP47[detectLang()] || 'en-US';
       const clean = text.replace(/[*_`#>\[\]]/g, '').slice(0, 440);
-      state.isSpeaking = true; updateStatusUI();
+      state.lastSpokenText = clean;
+      state.isSpeaking = true;
+      pendingVoiceText = ''; clearTimeout(voiceSilenceTimer); state.speechQueue = [];
+      updateStatusUI();
 
       if (typeof puter !== 'undefined' && puter.ai && puter.ai.txt2speech) {
         try {
@@ -3236,7 +3313,7 @@ ${txt}`);
           if (audio && audio.play) {
             if (currentAudioEl) { try { currentAudioEl.pause(); } catch(_){} }
             currentAudioEl = audio;
-            audio.onended = () => { state.isSpeaking = false; updateStatusUI(); };
+            audio.onended = finishSpeaking;
             audio.onerror = () => fallbackSpeak(clean, bcp47);
             await audio.play(); return;
           }
@@ -3255,8 +3332,8 @@ ${txt}`);
         const pre = bcp47.slice(0,2).toLowerCase();
         const m = voices.find(v => v.lang && v.lang.toLowerCase() === bcp47.toLowerCase()) || voices.find(v => v.lang && v.lang.toLowerCase().startsWith(pre));
         if (m) u.voice = m;
-        u.onend = () => { state.isSpeaking = false; updateStatusUI(); };
-        u.onerror = () => { state.isSpeaking = false; updateStatusUI(); };
+        u.onend = finishSpeaking;
+        u.onerror = finishSpeaking;
         speechSynthesis.speak(u);
       } catch (_) { state.isSpeaking = false; updateStatusUI(); }
     }
@@ -3342,13 +3419,22 @@ ${txt}`);
       const liveFrame = (liveVisionEnabled && state.mediaStream) ? (captureCurrentFrame() || state.latestVisionFrame) : null;
       const visionNote = liveFrame ? ' (The user is sharing a live video/screen feed right now — answer using what you see in the image if relevant.)' : '';
       const recentCtx = state.history.slice(0, 6).reverse().map(m => `${m.role==='user'?'User':'Menteo'}: ${m.text}`).join('\n');
-      const prompt = `You are Menteo, a warm, sharp AI agent by Codenix. Reply directly in ${state.lang}.${visionNote}\nRecent context:\n${recentCtx}\nUser: ${text}`;
+      const prompt = `You are Menteo, a warm, sharp AI agent by Codenix. Reply directly in ${state.lang}.${visionNote} Whenever you provide code, wrap it in a clean fenced code block (e.g. \`\`\`html ... \`\`\`).\nRecent context:\n${recentCtx}\nUser: ${text}`;
       setChatStage(true);
       const reply = await askAI(prompt, liveFrame);
       stopThinkingUX();
       logHistory('ai', reply, liveFrame ? 'Menteo Vision' : 'Menteo');
       renderLLMChat();
-      speakText(reply);
+
+      // Auto-open ANY generated code block in Code Canvas with live preview & error check!
+      const codeMatch = String(reply || '').match(/```([a-zA-Z0-9_-]*)\n?([\s\S]*?)```/);
+      if (codeMatch && codeMatch[2].trim()) {
+        const langTag = codeMatch[1] || 'html';
+        const codeBody = codeMatch[2].trim();
+        await showGeneratedCodeInCanvas(codeBody, langTag, langTag.toUpperCase() + ' snippet');
+      } else {
+        speakText(reply);
+      }
     }
 
     /* ============================================================
@@ -3361,7 +3447,7 @@ ${txt}`);
       const msg = pendingVoiceText.trim();
       pendingVoiceText = '';
       clearTimeout(voiceSilenceTimer);
-      if (!msg) return;
+      if (!msg || isSelfEcho(msg)) return;
       const liveEl = document.getElementById('live-transcript');
       if (liveEl) { liveEl.textContent = msg; setTimeout(() => liveEl.classList.remove('visible'), 2200); }
       state.lastRecTranscript = (state.lastRecTranscript ? state.lastRecTranscript + ' ' : '') + msg;
@@ -3389,6 +3475,14 @@ ${txt}`);
         }
         const combined = (finalStr || interim).trim();
         if (combined) {
+          // Drop Menteo's own TTS speaker echo completely!
+          if (isSelfEcho(combined)) {
+            userSpeakStart = 0;
+            pendingVoiceText = '';
+            clearTimeout(voiceSilenceTimer);
+            return;
+          }
+          // While agent is speaking, require deliberate >2s non-echo speech to interrupt
           if (!userSpeakStart) userSpeakStart = Date.now();
           const spokeMs = Date.now() - userSpeakStart;
 
@@ -3696,7 +3790,7 @@ ${txt}`);
         const code = decodeURIComponent(escape(atob(btn.dataset.openCanvas)));
         toolCodeCanvas('').then(() => {
           const ed = openWindows.code && openWindows.code.querySelector('#cc-editor');
-          if (ed) { ed.value = code; openWindows.code.querySelector('#cc-run').click(); }
+          if (ed) { ed.value = ensureRunnablePreview(code, ''); openWindows.code.querySelector('#cc-run').click(); }
         });
       }));
       box.querySelectorAll('[data-msg-copy]').forEach(btn => btn.addEventListener('click', () => {
