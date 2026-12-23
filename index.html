@@ -9,6 +9,8 @@
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script src="https://js.puter.com/v2/" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js" defer></script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Cairo:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
 
@@ -1059,6 +1061,28 @@
     .chat-choice-btn:hover { background:rgba(var(--accent-rgb),0.28); border-color:rgba(var(--accent-rgb),0.75); transform:translateY(-1px); }
     .chat-choice-btn svg { width:13px; height:13px; color:var(--accent); }
     .sleep-badge { opacity:0.82; }
+    .chat-wiki-card { margin-top:8px; border-radius:14px; overflow:hidden; background:rgba(255,255,255,0.04); border:1px solid rgba(var(--accent-rgb),0.36); max-width:360px; }
+    .chat-wiki-card img { width:100%; max-height:210px; object-fit:cover; display:block; background:rgba(0,0,0,0.3); }
+    .chat-wiki-body { padding:10px 12px; }
+    .chat-quiz-card { margin-top:8px; padding:12px; border-radius:14px; background:rgba(var(--accent-rgb),0.1); border:1px solid rgba(var(--accent-rgb),0.38); }
+    .quiz-q { margin-bottom:11px; padding-bottom:9px; border-bottom:1px solid rgba(255,255,255,0.08); }
+    .quiz-q:last-of-type { border-bottom:none; margin-bottom:6px; }
+    .quiz-opt { display:block; width:100%; text-align:left; margin-top:5px; padding:7px 10px; border-radius:9px; border:1px solid rgba(255,255,255,0.14); background:rgba(255,255,255,0.05); color:#f1f5f9; font-size:12px; cursor:pointer; transition:all 0.14s; }
+    .quiz-opt:hover:not(:disabled) { background:rgba(var(--accent-rgb),0.24); border-color:rgba(var(--accent-rgb),0.6); }
+    .quiz-opt.correct { background:rgba(16,185,129,0.25); border-color:#10b981; color:#d1fae5; }
+    .quiz-opt.wrong { background:rgba(244,63,94,0.25); border-color:#f43f5e; color:#ffe4e6; }
+    .pdf-styled-page { background:#fff; color:#1e293b; border-radius:10px; padding:24px 26px; box-shadow:0 12px 32px rgba(0,0,0,0.45); font-family:Inter,system-ui,sans-serif; max-height:420px; overflow-y:auto; }
+    .pdf-styled-page h2 { margin:0 0 8px; color:#4c1d95; font-size:20px; border-bottom:2px solid #a855f7; padding-bottom:7px; }
+    .pdf-styled-page .pdf-body { white-space:pre-wrap; font-size:12.5px; line-height:1.68; }
+    .pdf-styled-page .pdf-foot { margin-top:20px; padding-top:8px; border-top:1px solid #e2e8f0; font-size:10px; color:#64748b; }
+    .pptx-slide-view { aspect-ratio:16/9; width:100%; border-radius:12px; background:linear-gradient(135deg,#0f0724 0%,#1f1147 60%,#3b0764 100%); border:1px solid rgba(var(--accent-rgb),0.5); padding:22px 26px; display:flex; flex-direction:column; justify-content:center; color:#f8fafc; box-shadow:0 12px 32px rgba(0,0,0,0.45); overflow:hidden; }
+    .pptx-slide-view h3 { margin:0 0 10px; color:#e9d5ff; font-size:19px; }
+    .pptx-slide-view ul { margin:0; padding-left:18px; font-size:12.5px; line-height:1.65; color:#e2e8f0; }
+    .cam-video-box { position:relative; border-radius:12px; overflow:hidden; background:#090512; border:1px solid rgba(var(--accent-rgb),0.4); aspect-ratio:4/3; }
+    .cam-video-box video { width:100%; height:100%; object-fit:cover; transform:scaleX(-1); display:block; }
+    .cam-overlay-badge { position:absolute; top:8px; left:8px; padding:4px 9px; border-radius:999px; background:rgba(0,0,0,0.68); color:#f8fafc; font-size:11px; font-weight:600; }
+    .sign-meter { height:6px; border-radius:999px; background:rgba(255,255,255,0.12); overflow:hidden; margin-top:8px; }
+    .sign-meter-fill { height:100%; width:0%; background:linear-gradient(90deg,var(--accent),#22d3ee); transition:width 0.14s linear; }
     .breath-ring { width:126px; height:126px; border-radius:50%; margin:14px auto; display:flex; align-items:center; justify-content:center; border:3px solid rgba(var(--accent-rgb),0.75); background:radial-gradient(circle, rgba(var(--accent-rgb),0.25) 0%, rgba(var(--accent-rgb),0.04) 70%); transition:transform 3.8s ease-in-out; font-size:13px; font-weight:600; color:#f3f0ff; }
     @media (max-width: 520px) {
       .nixoora-btn { padding: 0 10px; font-size: 11.5px; height: 32px; }
@@ -1735,6 +1759,8 @@
       };
       if (extra && extra.file) entry.file = extra.file;
       if (extra && extra.choices) entry.choices = extra.choices;
+      if (extra && extra.wiki) entry.wiki = extra.wiki;
+      if (extra && extra.quiz) entry.quiz = extra.quiz;
       state.history.unshift(entry);
       if (state.history.length > 120) state.history.length = 120;
       const conv = ensureActiveConv();
@@ -2717,31 +2743,309 @@ ${txt}`);
     function previewGeneratedDoc(id) {
       const f = window.__menteoFiles[id];
       if (!f) { showToast('File expired — regenerate to view'); return; }
+      let inner = '';
+      if (f.kind === 'xlsx' && Array.isArray(f.rows)) {
+        const thead = f.rows[0] ? `<thead><tr>${f.rows[0].map(c => `<th style="text-align:left;padding:7px 9px;background:rgba(var(--accent-rgb),0.26);color:#fff;font-size:11.5px;border-bottom:1px solid rgba(255,255,255,0.16);">${escapeHtml(String(c))}</th>`).join('')}</tr></thead>` : '';
+        const tbody = `<tbody>${f.rows.slice(1).map((r, ri) => `<tr style="background:${ri%2?'rgba(255,255,255,0.03)':'transparent'};">${r.map(c => `<td style="padding:6px 9px;font-size:12px;border-bottom:1px solid rgba(255,255,255,0.08);">${escapeHtml(String(c))}</td>`).join('')}</tr>`).join('')}</tbody>`;
+        inner = `<div style="max-height:380px;overflow:auto;border-radius:10px;border:1px solid rgba(255,255,255,0.12);"><table style="width:100%;border-collapse:collapse;">${thead}${tbody}</table></div>`;
+      } else if (f.kind === 'pptx' && Array.isArray(f.slides)) {
+        inner = `<div id="pptx-wrap"></div><div class="row-between" style="margin-top:8px;"><button class="mini-btn" id="pptx-prev">Prev</button><span class="muted" id="pptx-cnt" style="font-size:11.5px;"></span><button class="mini-btn" id="pptx-next">Next</button></div>`;
+      } else if (f.kind === 'pdf') {
+        const safeLines = escapeHtml(f.text || '').replace(/\n/g, '<br/>');
+        inner = `<div class="pdf-styled-page"><h2>${escapeHtml(f.title)}</h2><div class="pdf-body">${safeLines}</div><div class="pdf-foot">Created with Menteo · Styled PDF Preview · ${escapeHtml(f.size)}</div></div>
+        <div style="margin-top:7px;text-align:right;"><a href="${f.url}" target="_blank" rel="noopener noreferrer" class="muted" style="font-size:11px;text-decoration:underline;">Open native PDF tab</a></div>`;
+      } else {
+        inner = `<div class="pdf-styled-page"><h2>${escapeHtml(f.title)}</h2><div class="pdf-body">${escapeHtml(f.text || '')}</div><div class="pdf-foot">Created with Menteo · ${escapeHtml(f.filename)}</div></div>`;
+      }
       const win = openFloatingWindow('docprev', f.filename, 'file-text', `
         <div class="row-between" style="margin-bottom:8px;">
-          <span class="muted" style="font-size:11.5px;">${escapeHtml(f.title)} · ${f.size}</span>
+          <span class="muted" style="font-size:11.5px;">${escapeHtml(f.title)} · ${escapeHtml(f.size)}</span>
           <a href="${f.url}" download="${escapeHtml(f.filename)}" class="btn" style="text-decoration:none;display:inline-flex;align-items:center;gap:5px;padding:5px 10px;font-size:11.5px;"><i data-lucide="download" style="width:12px;height:12px;"></i><span>Download</span></a>
         </div>
-        <div style="max-height:360px;overflow-y:auto;padding:14px;border-radius:10px;background:rgba(255,255,255,0.96);color:#0f172a;font-size:13px;line-height:1.65;white-space:pre-wrap;">${escapeHtml(f.text)}</div>
-      `, { width: 'min(94vw, 520px)' });
+        ${inner}
+      `, { width: 'min(94vw, 560px)' });
+      if (f.kind === 'pptx' && Array.isArray(f.slides)) {
+        let si = 0;
+        const wrap = win.querySelector('#pptx-wrap'), cnt = win.querySelector('#pptx-cnt');
+        const draw = () => {
+          const s = f.slides[si] || { title: f.title, bullets: [] };
+          wrap.innerHTML = `<div class="pptx-slide-view"><h3>${escapeHtml(s.title)}</h3>${s.bullets?.length ? `<ul>${s.bullets.map(b => `<li>${escapeHtml(b)}</li>`).join('')}</ul>` : `<div class="muted" style="font-size:13px;">${escapeHtml(s.subtitle || 'Created with Menteo AI')}</div>`}</div>`;
+          cnt.textContent = `Slide ${si + 1} / ${f.slides.length}`;
+        };
+        draw();
+        win.querySelector('#pptx-prev').addEventListener('click', () => { si = (si - 1 + f.slides.length) % f.slides.length; draw(); });
+        win.querySelector('#pptx-next').addEventListener('click', () => { si = (si + 1) % f.slides.length; draw(); });
+      }
       if (window.lucide) lucide.createIcons();
+    }
+
+    async function generateAndShowXLSX(rawTitle = 'Spreadsheet', rows = [['Item','Value'],['Sample','100']]) {
+      wakeMascot(); setAgentTheme('tasks'); mascot3D.setEmotion('happy', 3.0);
+      const title = (rawTitle || 'Menteo Table').trim().slice(0, 70);
+      const safe = title.replace(/[^a-z0-9\u0600-\u06FF-_ ]+/gi, '').trim().replace(/\s+/g, '_') || 'menteo-table';
+      const normRows = (Array.isArray(rows) && rows.length) ? rows : [['Column A','Column B'],['Value 1','Value 2']];
+      let blob, ext = 'xlsx';
+      if (window.XLSX) {
+        const wb = XLSX.utils.book_new();
+        const ws = XLSX.utils.aoa_to_sheet(normRows);
+        ws['!cols'] = normRows[0].map((_, ci) => ({ wch: Math.max(12, Math.min(36, Math.max(...normRows.map(r => String(r[ci] ?? '').length)) + 4)) }));
+        XLSX.utils.book_append_sheet(wb, ws, 'Sheet1');
+        const out = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+        blob = new Blob([out], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+      } else {
+        ext = 'csv';
+        const csv = normRows.map(r => r.map(c => `"${String(c ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
+        blob = new Blob(['\ufeff', csv], { type: 'text/csv;charset=utf-8' });
+      }
+      const id = 'xls_' + Date.now() + '_' + Math.floor(Math.random() * 999);
+      const filename = `${safe}.${ext}`, size = `${Math.max(1, Math.round(blob.size / 1024))} KB`;
+      const url = URL.createObjectURL(blob);
+      window.__menteoFiles[id] = { id, kind: ext, title, filename, url, size, rows: normRows };
+      setChatStage(true);
+      logHistory('ai', `Generated Excel table: ${title} (${normRows.length - 1} rows)`, 'Excel', { file: { id, kind: ext, title, filename, size } });
+      renderLLMChat();
+      speakText(`Done! I created your Excel table: ${title}.`);
+      return id;
+    }
+
+    async function generateAndShowPPTX(rawTitle = 'Presentation', slides = []) {
+      wakeMascot(); setAgentTheme('creative'); mascot3D.setEmotion('excited', 3.2);
+      const title = (rawTitle || 'Menteo Deck').trim().slice(0, 70);
+      const safe = title.replace(/[^a-z0-9\u0600-\u06FF-_ ]+/gi, '').trim().replace(/\s+/g, '_') || 'menteo-slides';
+      const deck = (Array.isArray(slides) && slides.length) ? slides : [
+        { title, subtitle: 'Created with Menteo AI', bullets: [] },
+        { title: 'Overview', bullets: ['Key objective and context', 'Core insights and takeaways', 'Recommended next steps'] }
+      ];
+      let blob, ext = 'pptx';
+      if (window.PptxGenJS) {
+        const pptx = new PptxGenJS();
+        pptx.layout = 'LAYOUT_16x9';
+        deck.forEach((s, idx) => {
+          const sl = pptx.addSlide();
+          sl.background = { color: '0F0724' };
+          sl.addText(s.title || `Slide ${idx + 1}`, { x: 0.65, y: idx === 0 ? 1.85 : 0.55, w: 8.7, h: 0.9, fontSize: idx === 0 ? 34 : 24, bold: true, color: 'E9D5FF' });
+          if (idx === 0 && s.subtitle) {
+            sl.addText(s.subtitle, { x: 0.65, y: 2.9, w: 8.5, h: 0.6, fontSize: 16, color: 'CBD5E1' });
+          } else if (Array.isArray(s.bullets) && s.bullets.length) {
+            sl.addText(s.bullets.map(b => ({ text: b, options: { bullet: true, breakLine: true } })), { x: 0.75, y: 1.55, w: 8.4, h: 3.4, fontSize: 16, color: 'F1F5F9', lineSpacingMultiple: 1.3 });
+          }
+          sl.addText('Menteo · Codenix', { x: 0.65, y: 5.1, w: 4, h: 0.3, fontSize: 9, color: '94A3B8' });
+        });
+        blob = await pptx.write({ outputType: 'blob' });
+      } else {
+        ext = 'txt';
+        const txt = deck.map((s, i) => `Slide ${i+1}: ${s.title}\n${(s.bullets || [s.subtitle || '']).join('\n- ')}`).join('\n\n');
+        blob = new Blob([txt], { type: 'text/plain;charset=utf-8' });
+      }
+      const id = 'ppt_' + Date.now() + '_' + Math.floor(Math.random() * 999);
+      const filename = `${safe}.${ext}`, size = `${Math.max(1, Math.round(blob.size / 1024))} KB`;
+      const url = URL.createObjectURL(blob);
+      window.__menteoFiles[id] = { id, kind: ext, title, filename, url, size, slides: deck };
+      setChatStage(true);
+      logHistory('ai', `Generated presentation: ${title} (${deck.length} slides)`, 'Presentation', { file: { id, kind: ext, title, filename, size } });
+      renderLLMChat();
+      speakText(`Done! I created your presentation: ${title} with ${deck.length} slides.`);
+      return id;
+    }
+
+    async function fetchWikipediaImage(query) {
+      wakeMascot(); setAgentTheme('time');
+      const q = (query || '').trim();
+      if (!q) return;
+      const lang = state.lang === 'ar' ? 'ar' : 'en';
+      try {
+        let img = null, title = q, extract = '', pageUrl = `https://${lang}.wikipedia.org/wiki/${encodeURIComponent(q)}`;
+        const r = await fetch(`https://${lang}.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(q)}`);
+        if (r.ok) {
+          const d = await r.json();
+          title = d.title || title;
+          extract = d.extract || '';
+          img = (d.thumbnail && d.thumbnail.source) || (d.originalimage && d.originalimage.source) || null;
+          if (d.content_urls && d.content_urls.desktop) pageUrl = d.content_urls.desktop.page;
+        }
+        if (!img) {
+          const sr = await fetch(`https://${lang}.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(q)}&gsrlimit=1&prop=pageimages|extracts&exintro&explaintext&exchars=220&piprop=thumbnail&pithumbsize=640&format=json&origin=*`);
+          if (sr.ok) {
+            const sd = await sr.json();
+            const pages = sd.query && sd.query.pages ? Object.values(sd.query.pages) : [];
+            if (pages[0]) {
+              title = pages[0].title || title;
+              extract = pages[0].extract || extract;
+              img = pages[0].thumbnail ? pages[0].thumbnail.source : null;
+              pageUrl = `https://${lang}.wikipedia.org/wiki/${encodeURIComponent(title)}`;
+            }
+          }
+        }
+        setChatStage(true);
+        if (img) {
+          mascot3D.setEmotion('happy', 2.8);
+          logHistory('ai', `Here is a Wikipedia image for ${title}.`, 'Wikipedia', { wiki: { title, img, extract: extract.slice(0, 220), url: pageUrl } });
+        } else {
+          logHistory('ai', `I found Wikipedia info for "${title}"${extract ? ': ' + extract.slice(0, 240) : ', though no image was available.'}`, 'Wikipedia');
+        }
+        renderLLMChat();
+      } catch (_) {
+        showToast('Could not reach Wikipedia right now');
+      }
+    }
+
+    async function postInteractiveQuiz(topic) {
+      wakeMascot(); setAgentTheme('focus'); mascot3D.setEmotion('thinking', 2.5);
+      const cleanTopic = (topic || 'General Knowledge').trim();
+      const raw = await askAI(`Create a 4-question multiple choice quiz about "${cleanTopic}" in ${state.lang}. Reply ONLY with valid JSON array like: [{"q":"Question?","options":["A","B","C","D"],"answer":0,"exp":"Short explanation"}]. No markdown fences.`);
+      let questions = null;
+      try {
+        const jStr = String(raw || '').replace(/```json|```/gi, '').trim();
+        const parsed = JSON.parse(jStr);
+        if (Array.isArray(parsed) && parsed.length) questions = parsed.slice(0, 6);
+      } catch (_) {}
+      if (!questions) {
+        questions = [
+          { q: `Quick check on ${cleanTopic}: Ready to test yourself?`, options: ['Yes, start now', 'Give me a hint', 'Try another topic', 'Skip'], answer: 0, exp: 'Ask me to regenerate if you want a custom question set!' }
+        ];
+      }
+      setChatStage(true);
+      logHistory('ai', `Interactive Quiz: ${cleanTopic}`, 'Quiz', { quiz: { topic: cleanTopic, questions } });
+      renderLLMChat();
+      speakText(`Here is your interactive quiz on ${cleanTopic}!`);
+    }
+
+    /* ============================================================
+       CAMERA ROCK-PAPER-SCISSORS & SIGN LANGUAGE (2s FREEZE AUTO-SEND)
+    ============================================================ */
+    async function toolRPSCamera() {
+      setAgentTheme('games'); mascot3D.setEmotion('excited', 3.5);
+      let you = 0, ai = 0, stream = null;
+      const win = openFloatingWindow('rpscam', 'Camera RPS', 'camera', `
+        <div class="cam-video-box"><video id="rpsc-vid" autoplay playsinline muted></video><div class="cam-overlay-badge" id="rpsc-badge">Camera ready</div></div>
+        <div class="row-between" style="margin:8px 0;font-size:12px;"><span>You: <strong id="rpsc-y">0</strong></span><span id="rpsc-st" class="muted">Show hand & press Play</span><span>Menteo: <strong id="rpsc-a">0</strong></span></div>
+        <div style="display:flex;gap:6px;">
+          <button id="rpsc-go" class="btn" style="flex:1;">3-2-1 Play!</button>
+          <button id="rpsc-stop" class="btn secondary">Stop</button>
+        </div>
+        <canvas id="rpsc-cv" width="320" height="240" style="display:none;"></canvas>
+      `, { width: 'min(94vw, 370px)' });
+      const vid = win.querySelector('#rpsc-vid'), badge = win.querySelector('#rpsc-badge'), st = win.querySelector('#rpsc-st'), cv = win.querySelector('#rpsc-cv');
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+        vid.srcObject = stream;
+      } catch (_) { badge.textContent = 'Camera blocked'; st.textContent = 'Allow camera permission'; }
+      const stopCam = () => { if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; } };
+      win.querySelector('#rpsc-stop').addEventListener('click', stopCam);
+      win.querySelector('.float-win-close')?.addEventListener('click', stopCam);
+      win.querySelector('#rpsc-go').addEventListener('click', async () => {
+        if (!stream) { showToast('Camera not active'); return; }
+        for (const n of ['3...', '2...', '1...', 'Show!']) { badge.textContent = n; await new Promise(r => setTimeout(r, 650)); }
+        cv.getContext('2d').drawImage(vid, 0, 0, cv.width, cv.height);
+        const frame = cv.toDataURL('image/jpeg', 0.72);
+        badge.textContent = 'Detecting...';
+        const ans = String(await askAI('Look at the hand gesture in this photo for Rock Paper Scissors. Reply with ONLY ONE word: rock, paper, or scissors.', frame)).toLowerCase();
+        const pick = ans.includes('scissor') ? 'scissors' : (ans.includes('paper') ? 'paper' : 'rock');
+        const bot = ['rock','paper','scissors'][Math.floor(Math.random()*3)];
+        let res = 'Draw';
+        if (pick === bot) mascot3D.setEmotion('neutral', 2);
+        else if ((pick==='rock'&&bot==='scissors')||(pick==='paper'&&bot==='rock')||(pick==='scissors'&&bot==='paper')) { you++; res = 'You win!'; playChime('win'); mascot3D.setEmotion('happy', 3); }
+        else { ai++; res = 'Menteo wins!'; playChime('move'); mascot3D.setEmotion('excited', 3); }
+        win.querySelector('#rpsc-y').textContent = you; win.querySelector('#rpsc-a').textContent = ai;
+        badge.textContent = `You: ${pick}`; st.textContent = `Menteo: ${bot} — ${res}`;
+      });
+    }
+
+    async function toolSignLanguage() {
+      setAgentTheme('voice'); mascot3D.setEmotion('happy', 3);
+      const langs = [
+        'Egyptian Sign Language (ESL)',
+        'Arabic Sign Language (ArSL)',
+        'American Sign Language (ASL)',
+        'British Sign Language (BSL)',
+        'French Sign Language (LSF)',
+        'German Sign Language (DGS)',
+        'Spanish Sign Language (LSE)',
+        'Saudi Sign Language'
+      ];
+      const defLang = (state.location && /egypt/i.test(state.location.country || '')) ? langs[0] : (state.lang === 'ar' ? langs[1] : langs[2]);
+      let stream = null, loopTimer = null, prevData = null, holdMs = 0, busy = false;
+      const win = openFloatingWindow('signlang', 'Sign Language Camera', 'hand', `
+        <select id="sl-lang" class="input" style="margin-bottom:8px;font-size:12px;">${langs.map(l => `<option ${l===defLang?'selected':''}>${l}</option>`).join('')}</select>
+        <div class="cam-video-box"><video id="sl-vid" autoplay playsinline muted></video><div class="cam-overlay-badge" id="sl-badge">Move to sign · Hold 2s to send</div></div>
+        <div class="sign-meter"><div class="sign-meter-fill" id="sl-fill"></div></div>
+        <div class="muted" id="sl-out" style="margin-top:8px;font-size:11.5px;min-height:18px;">Hold your sign still for 2 seconds to auto-send.</div>
+        <canvas id="sl-motion" width="96" height="72" style="display:none;"></canvas>
+        <canvas id="sl-snap" width="360" height="270" style="display:none;"></canvas>
+      `, { width: 'min(94vw, 390px)' });
+      const vid = win.querySelector('#sl-vid'), badge = win.querySelector('#sl-badge'), fill = win.querySelector('#sl-fill'), out = win.querySelector('#sl-out'), mcv = win.querySelector('#sl-motion'), scv = win.querySelector('#sl-snap'), sel = win.querySelector('#sl-lang');
+      const stopAll = () => { if (loopTimer) { clearInterval(loopTimer); loopTimer = null; } if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; } };
+      win.querySelector('.float-win-close')?.addEventListener('click', stopAll);
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+        vid.srcObject = stream;
+      } catch (_) { badge.textContent = 'Camera blocked'; out.textContent = 'Allow camera access to use sign language.'; return; }
+      const mctx = mcv.getContext('2d', { willReadFrequently: true });
+      loopTimer = setInterval(async () => {
+        if (!document.body.contains(win)) { stopAll(); return; }
+        if (!vid.videoWidth || busy) return;
+        mctx.drawImage(vid, 0, 0, 96, 72);
+        const cur = mctx.getImageData(0, 0, 96, 72).data;
+        if (prevData) {
+          let diff = 0;
+          for (let i = 0; i < cur.length; i += 16) diff += Math.abs(cur[i] - prevData[i]);
+          const avgDiff = diff / (cur.length / 16);
+          if (avgDiff > 10.5) {
+            holdMs = 0; fill.style.width = '0%'; badge.textContent = 'Signing...';
+          } else {
+            holdMs += 180;
+            const pct = Math.min(100, Math.round((holdMs / 2000) * 100));
+            fill.style.width = pct + '%';
+            badge.textContent = `Hold still... ${(holdMs / 1000).toFixed(1)}s / 2.0s`;
+            if (holdMs >= 2000) {
+              busy = true; holdMs = 0; fill.style.width = '100%'; badge.textContent = 'Translating sign...';
+              scv.getContext('2d').drawImage(vid, 0, 0, 360, 270);
+              const frame = scv.toDataURL('image/jpeg', 0.76);
+              const slName = sel.value;
+              const translated = String(await askAI(`You are an expert in ${slName}. Translate the hand sign shown in this image into a short, clear phrase in ${state.lang}. Output ONLY the translated meaning (or "unclear" if no hand sign is visible).`, frame)).trim();
+              if (translated && !/^unclear$/i.test(translated)) {
+                out.textContent = `Sent: "${translated}"`;
+                badge.textContent = 'Sent!';
+                playChime('move');
+                handleUserRequest(translated);
+              } else {
+                out.textContent = 'No clear sign detected — try holding your hand closer.';
+                badge.textContent = 'Try again';
+              }
+              setTimeout(() => { fill.style.width = '0%'; busy = false; }, 1400);
+            }
+          }
+        }
+        prevData = new Uint8ClampedArray(cur);
+      }, 180);
     }
 
     function toolDocBuilder() {
       setAgentTheme('creative');
       const win = openFloatingWindow('docbuild', state.lang === 'ar' ? 'منشئ DOC / PDF' : 'DOC & PDF Builder', 'file-plus-2', `
         <div style="display:flex;gap:6px;margin-bottom:8px;">
-          <input id="db-title" class="input" placeholder="Document title..." style="flex:1;" />
-          <select id="db-kind" class="input" style="width:88px;"><option value="pdf">PDF</option><option value="doc">DOC</option></select>
+          <input id="db-title" class="input" placeholder="Title..." style="flex:1;" />
+          <select id="db-kind" class="input" style="width:96px;"><option value="pdf">PDF</option><option value="doc">DOC</option><option value="xlsx">Excel</option><option value="pptx">Slides</option></select>
         </div>
-        <textarea id="db-body" class="input" rows="5" placeholder="Write or paste your content..." style="margin-bottom:9px;"></textarea>
+        <textarea id="db-body" class="input" rows="5" placeholder="Content (for Excel use comma-separated rows; for Slides separate with blank lines)..." style="margin-bottom:9px;"></textarea>
         <button id="db-go" class="btn" style="width:100%;">Generate & Show in Chat</button>
       `, { width: 'min(92vw, 400px)' });
       win.querySelector('#db-go').addEventListener('click', () => {
         const title = win.querySelector('#db-title').value.trim() || 'Menteo Document';
         const kind = win.querySelector('#db-kind').value;
         const body = win.querySelector('#db-body').value.trim() || 'Empty document created with Menteo.';
-        generateAndShowDoc(kind, title, body);
+        if (kind === 'xlsx') {
+          const rows = body.split(/\n+/).map(ln => ln.split(/,|\t/).map(c => c.trim()));
+          generateAndShowXLSX(title, rows);
+        } else if (kind === 'pptx') {
+          const slides = body.split(/\n\s*\n/).map((blk, i) => {
+            const lines = blk.split(/\n+/).map(x => x.trim()).filter(Boolean);
+            return i === 0 ? { title: lines[0] || title, subtitle: lines.slice(1).join(' ') || 'Menteo Deck', bullets: [] } : { title: lines[0] || `Slide ${i+1}`, bullets: lines.slice(1) };
+          });
+          generateAndShowPPTX(title, slides);
+        } else {
+          generateAndShowDoc(kind, title, body);
+        }
       });
     }
 
@@ -2753,7 +3057,11 @@ ${txt}`);
           <button class="tool-tile" data-open="timetable"><i data-lucide="calendar-clock"></i><span>${t('timetable')}</span></button>
           <button class="tool-tile" data-open="clock"><i data-lucide="clock"></i><span>${t('clock')}</span></button>
           <button class="tool-tile" data-open="code"><i data-lucide="code-2"></i><span>${t('codeCanvas')}</span></button>
-          <button class="tool-tile" data-open="docbuild"><i data-lucide="file-plus-2"></i><span>DOC / PDF</span></button>
+          <button class="tool-tile" data-open="docbuild"><i data-lucide="file-plus-2"></i><span>Files Studio</span></button>
+          <button class="tool-tile" data-open="signlang"><i data-lucide="hand"></i><span>Sign Lang</span></button>
+          <button class="tool-tile" data-open="rpscam"><i data-lucide="camera"></i><span>Cam RPS</span></button>
+          <button class="tool-tile" data-open="wiki"><i data-lucide="image"></i><span>Wiki Img</span></button>
+          <button class="tool-tile" data-open="quiz"><i data-lucide="help-circle"></i><span>Quiz</span></button>
           <button class="tool-tile" data-open="pomo"><i data-lucide="timer"></i><span>Focus Timer</span></button>
           <button class="tool-tile" data-open="notes"><i data-lucide="sticky-note"></i><span>Quick Notes</span></button>
           <button class="tool-tile" data-open="habits"><i data-lucide="flame"></i><span>Habits</span></button>
@@ -2801,6 +3109,10 @@ ${txt}`);
           else if (k === 'clock') toolClock();
           else if (k === 'code') toolCodeCanvas();
           else if (k === 'docbuild') toolDocBuilder();
+          else if (k === 'signlang') toolSignLanguage();
+          else if (k === 'rpscam') toolRPSCamera();
+          else if (k === 'wiki') { const q = 'Cairo'; fetchWikipediaImage(q); }
+          else if (k === 'quiz') postInteractiveQuiz('General Knowledge');
           else if (k === 'player') toolAudioPlayer();
           else if (k === 'audio') toolAudioStudio();
           else if (k === 'prayer') toolPrayerTimes();
@@ -4231,6 +4543,10 @@ ${txt}`);
         if (h && h.lastDay !== today) { h.streak = (h.streak || 0) + 1; h.lastDay = today; saveState(); if (openWindows.habits) toolHabits(); return `Checked habit: ${h.name}`; }
       }
       if ((act === 'make_pdf' || act === 'make_doc') && parts[1]) { generateAndShowDoc(act === 'make_pdf' ? 'pdf' : 'doc', parts[1], parts.slice(2).join(' | ')); return `Created ${act === 'make_pdf' ? 'PDF' : 'DOC'}: ${parts[1]}`; }
+      if (act === 'make_xlsx' && parts[1]) { const rows = (parts[2]||'').split(';').map(r => r.split(',').map(c => c.trim())).filter(r => r.length && r[0]); generateAndShowXLSX(parts[1], rows.length ? rows : [['Item','Details'],[parts[1],'Generated']]); return `Created Excel: ${parts[1]}`; }
+      if (act === 'make_pptx' && parts[1]) { generateAndShowPPTX(parts[1]); return `Created Presentation: ${parts[1]}`; }
+      if (act === 'wiki_img' && parts[1]) { fetchWikipediaImage(parts[1]); return `Wikipedia image: ${parts[1]}`; }
+      if (act === 'quiz' && parts[1]) { postInteractiveQuiz(parts[1]); return `Started quiz: ${parts[1]}`; }
       if (act === 'open_game' && parts[1]) { launchGame(parts[1]); return `Opened game: ${parts[1]}`; }
       if (act === 'open_tool' && parts[1]) {
         const m = { tasks:toolTasks, notes:toolNotes, timetable:toolTimetable, habits:toolHabits, pomo:toolPomodoro, calc:toolCalculator, weather:toolWeather, prayer:toolPrayerTimes, clock:toolClock, firstaid:toolFirstAid, emergency:toolEmergency, breathe:toolBreathing, passgen:toolPassGen, history:toolHistory, code:toolCodeCanvas, player:toolAudioPlayer, audio:toolAudioStudio };
@@ -4275,6 +4591,28 @@ ${txt}`);
 
       if (/(^\/games\b|\bgames\b|want to play|let'?s play|show games|ألعاب|العاب|العب|نلعب)/i.test(lower)) {
         stopThinkingUX(); showVisorGames(true); return;
+      }
+      if (/(sign\s*language|لغة\s*الاشارة|لغة\s*الإشارة)/i.test(lower)) { stopThinkingUX(); toolSignLanguage(); return; }
+      if (/(camera\s*rps|rps\s*camera|rock\s*paper\s*scissors\s*(?:with\s*)?camera|حجر\s*ورقة\s*مقص\s*بالكاميرا)/i.test(lower)) { stopThinkingUX(); toolRPSCamera(); return; }
+      const wikiReq = text.match(/(?:wikipedia|wiki)\s*(?:image|pic|photo|picture)?\s*(?:of|for)?\s*(.+)|(?:show\s*(?:me\s*)?(?:a\s*)?(?:picture|photo|image)\s*of\s+)(.+)/i);
+      if (wikiReq) { stopThinkingUX(); await fetchWikipediaImage((wikiReq[1] || wikiReq[2] || '').trim()); return; }
+      const quizReq = text.match(/(?:quiz\s*me\s*(?:on|about)?|interactive\s*(?:test|quiz)\s*(?:on|about)?|test\s*my\s*knowledge\s*(?:of|on)?|اختبار\s*عن|كويز\s*عن)\s*(.*)/i);
+      if (quizReq) { stopThinkingUX(); await postInteractiveQuiz((quizReq[1] || 'General Knowledge').trim()); return; }
+      const xlsReq = text.match(/(?:create|generate|make|build|انشئ|اصنع)\s+(?:an?\s+)?(?:excel|xlsx|spreadsheet)\s*(?:table|file|sheet)?\s*(?:about|on|for|titled|عن)?\s*(.*)/i);
+      if (xlsReq) {
+        const topic = (xlsReq[1] || 'Data Table').trim();
+        const raw = await askAI(`Return a clean JSON 2D array (header row + 5 concise data rows, max 4 columns) for an Excel table about "${topic}" in ${state.lang}. ONLY valid JSON array.`);
+        let rows = [['Item','Category','Value','Notes'],[topic,'Sample','100','Generated']];
+        try { const p = JSON.parse(String(raw).replace(/```json|```/gi,'').trim()); if (Array.isArray(p) && p.length) rows = p; } catch (_) {}
+        stopThinkingUX(); await generateAndShowXLSX(topic.slice(0,50), rows); return;
+      }
+      const pptReq = text.match(/(?:create|generate|make|build|انشئ|اصنع)\s+(?:a\s+)?(?:presentation|pptx|powerpoint|slides?)\s*(?:about|on|for|titled|عن)?\s*(.*)/i);
+      if (pptReq) {
+        const topic = (pptReq[1] || 'Presentation').trim();
+        const raw = await askAI(`Create a 5-slide presentation JSON array about "${topic}" in ${state.lang}: [{"title":"...","subtitle":"...","bullets":["...","..."]}]. ONLY valid JSON.`);
+        let slides = [{title:topic,subtitle:'Created with Menteo AI',bullets:[]},{title:'Key Points',bullets:['Main idea','Supporting detail','Next step']}];
+        try { const p = JSON.parse(String(raw).replace(/```json|```/gi,'').trim()); if (Array.isArray(p) && p.length) slides = p; } catch (_) {}
+        stopThinkingUX(); await generateAndShowPPTX(topic.slice(0,50), slides); return;
       }
       const docReq = text.match(/(?:create|generate|make|write|export|انشئ|اصنع|اكتب)\s+(?:a\s+)?(pdf|doc|docx|word)\s*(?:file|document|report)?\s*(?:about|on|for|titled|عن|بعنوان)?\s*(.*)/i);
       if (docReq) {
@@ -4352,7 +4690,7 @@ ${txt}`);
       const visionNote = liveFrame ? ' (The user is sharing a live video/screen feed right now — answer using what you see in the image if relevant.)' : '';
       const recentCtx = state.history.slice(0, 6).reverse().map(m => `${m.role==='user'?'User':'Menteo'}: ${m.text}`).join('\n');
       const toolCtx = `User Tools Snapshot — Tasks (${state.tasks.length}): ${state.tasks.slice(0,5).map(x=>(x.done?'[x] ':'[ ] ')+x.text).join('; ') || 'none'} | Habits (${(state.habits||[]).length}): ${(state.habits||[]).slice(0,4).map(x=>x.name).join(', ') || 'none'} | Timetable (${state.timetable.length}): ${state.timetable.slice(0,4).map(x=>x.title+' '+x.day+' '+x.time).join('; ') || 'none'}.`;
-      const toolGuide = `You can directly execute actions inside the user's tools by appending ONE tag when needed: [TOOL:add_task|title], [TOOL:complete_task|title], [TOOL:add_note|text], [TOOL:add_event|title|Day|HH:MM], [TOOL:add_habit|name], [TOOL:check_habit|name], [TOOL:make_pdf|title|body], [TOOL:make_doc|title|body], [TOOL:open_game|ttt/chess/snake/memory/connect4/rps/g2048/guess], [TOOL:open_tool|tasks/notes/timetable/habits/pomo/calc/weather/prayer/clock/firstaid/emergency/breathe/passgen/history/code].`;
+      const toolGuide = `You can directly execute actions inside the user's tools by appending ONE tag when needed: [TOOL:add_task|title], [TOOL:complete_task|title], [TOOL:add_note|text], [TOOL:add_event|title|Day|HH:MM], [TOOL:add_habit|name], [TOOL:check_habit|name], [TOOL:make_pdf|title|body], [TOOL:make_doc|title|body], [TOOL:make_xlsx|title|h1,h2;r1c1,r1c2], [TOOL:make_pptx|title], [TOOL:wiki_img|query], [TOOL:quiz|topic], [TOOL:open_game|ttt/chess/snake/memory/connect4/rps/g2048/guess], [TOOL:open_tool|tasks/notes/timetable/habits/pomo/calc/weather/prayer/clock/firstaid/emergency/breathe/passgen/history/code].`;
       const prompt = `You are Menteo, a warm, sharp AI agent by Codenix. Reply directly in ${state.lang}.${visionNote} ${toolCtx} ${toolGuide} Whenever you provide code, wrap it in a clean fenced code block (e.g. \`\`\`html ... \`\`\`).\nRecent context:\n${recentCtx}\nUser: ${text}`;
       setChatStage(true);
       const rawReply = await askAI(prompt, liveFrame);
@@ -4736,6 +5074,19 @@ ${txt}`);
             </div>
           </div>`;
         }
+        if (m.wiki && m.wiki.img) {
+          extraHtml += `<div class="chat-wiki-card"><img src="${escapeHtml(m.wiki.img)}" alt="${escapeHtml(m.wiki.title)}" loading="lazy" /><div class="chat-wiki-body"><div style="font-weight:600;font-size:12.5px;color:#f3f0ff;">${escapeHtml(m.wiki.title)}</div><div class="muted" style="font-size:11px;margin:4px 0 6px;">${escapeHtml(m.wiki.extract || '')}</div><a href="${escapeHtml(m.wiki.url)}" target="_blank" rel="noopener noreferrer" style="font-size:11px;color:var(--accent);text-decoration:none;">Read on Wikipedia →</a></div></div>`;
+        }
+        if (m.quiz && Array.isArray(m.quiz.questions)) {
+          extraHtml += `<div class="chat-quiz-card" data-quiz-id="${m.id}">
+            <div class="row-between" style="margin-bottom:8px;"><strong style="font-size:12.5px;color:#e9d5ff;">${escapeHtml(m.quiz.topic)}</strong><span class="muted quiz-score" style="font-size:11px;">Score: 0 / ${m.quiz.questions.length}</span></div>
+            ${m.quiz.questions.map((q, qi) => `<div class="quiz-q" data-qi="${qi}" data-ans="${Number(q.answer)||0}" data-exp="${escapeHtml(q.exp||'')}">
+              <div style="font-size:12px;font-weight:500;">${qi+1}. ${escapeHtml(q.q)}</div>
+              ${(q.options||[]).map((op, oi) => `<button class="quiz-opt" data-oi="${oi}">${escapeHtml(op)}</button>`).join('')}
+              <div class="muted quiz-exp" style="font-size:10.5px;margin-top:4px;display:none;"></div>
+            </div>`).join('')}
+          </div>`;
+        }
         if (Array.isArray(m.choices) && m.choices.length) {
           extraHtml += `<div class="chat-choices-grid">${m.choices.map(c => `<button class="chat-choice-btn" data-chat-game="${escapeHtml(c.game || '')}"><i data-lucide="${escapeHtml(c.icon || 'play')}"></i><span>${escapeHtml(c.label)}</span></button>`).join('')}</div>`;
         }
@@ -4782,6 +5133,25 @@ ${txt}`);
         const a = document.createElement('a'); a.href = f.url; a.download = f.filename; a.click();
         showToast('Downloading ' + f.filename);
       }));
+      box.querySelectorAll('.chat-quiz-card').forEach(card => {
+        let score = 0; const total = card.querySelectorAll('.quiz-q').length;
+        const scEl = card.querySelector('.quiz-score');
+        card.querySelectorAll('.quiz-opt').forEach(opt => opt.addEventListener('click', () => {
+          const qEl = opt.closest('.quiz-q');
+          if (qEl.dataset.answered) return;
+          qEl.dataset.answered = '1';
+          const ans = Number(qEl.dataset.ans), pick = Number(opt.dataset.oi);
+          qEl.querySelectorAll('.quiz-opt').forEach((b, i) => {
+            b.disabled = true;
+            if (i === ans) b.classList.add('correct');
+            else if (i === pick) b.classList.add('wrong');
+          });
+          if (pick === ans) { score++; playChime('win'); mascot3D.setEmotion('happy', 1.8); } else { mascot3D.setEmotion('thinking', 1.2); }
+          if (scEl) scEl.textContent = `Score: ${score} / ${total}`;
+          const exp = qEl.querySelector('.quiz-exp');
+          if (exp && qEl.dataset.exp) { exp.textContent = qEl.dataset.exp; exp.style.display = 'block'; }
+        }));
+      });
       box.querySelectorAll('[data-chat-game]').forEach(btn => btn.addEventListener('click', () => {
         const g = btn.dataset.chatGame;
         if (g) launchGame(g);
