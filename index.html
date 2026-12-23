@@ -1035,6 +1035,19 @@
       box-shadow: 0 6px 20px rgba(var(--accent-rgb), 0.28);
     }
     .nixoora-btn svg { width: 13px; height: 13px; opacity: 0.9; }
+    .conv-tabs { display:flex; gap:4px; background:rgba(255,255,255,0.05); padding:3px; border-radius:9px; margin-bottom:9px; border:1px solid rgba(255,255,255,0.08); }
+    .conv-tab { flex:1; border:none; background:transparent; color:#cbd5e1; font-size:11.5px; font-weight:500; padding:6px 8px; border-radius:7px; cursor:pointer; transition:all 0.15s; }
+    .conv-tab.active { background:rgba(var(--accent-rgb),0.28); color:#fff; }
+    .conv-card { padding:9px 10px; border-radius:11px; background:rgba(255,255,255,0.035); border:1px solid rgba(255,255,255,0.08); margin-bottom:7px; cursor:pointer; transition:all 0.15s; }
+    .conv-card:hover { background:rgba(var(--accent-rgb),0.12); border-color:rgba(var(--accent-rgb),0.38); }
+    .conv-card.active { background:rgba(var(--accent-rgb),0.18); border-color:rgba(var(--accent-rgb),0.6); }
+    .conv-actions { display:flex; gap:4px; align-items:center; }
+    .g2048-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; background:rgba(255,255,255,0.05); padding:7px; border-radius:12px; }
+    .g2048-cell { height:56px; border-radius:8px; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:16px; background:rgba(255,255,255,0.06); color:#f8fafc; transition:transform 0.1s; }
+    .rps-btn { flex:1; display:flex; flex-direction:column; align-items:center; gap:6px; padding:14px 8px; border-radius:12px; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.12); color:#f3f0ff; cursor:pointer; transition:all 0.15s; }
+    .rps-btn:hover { background:rgba(var(--accent-rgb),0.24); border-color:rgba(var(--accent-rgb),0.6); transform:translateY(-2px); }
+    .rps-btn svg { width:22px; height:22px; }
+    .breath-ring { width:126px; height:126px; border-radius:50%; margin:14px auto; display:flex; align-items:center; justify-content:center; border:3px solid rgba(var(--accent-rgb),0.75); background:radial-gradient(circle, rgba(var(--accent-rgb),0.25) 0%, rgba(var(--accent-rgb),0.04) 70%); transition:transform 3.8s ease-in-out; font-size:13px; font-weight:600; color:#f3f0ff; }
     @media (max-width: 520px) {
       .nixoora-btn { padding: 0 10px; font-size: 11.5px; height: 32px; }
     }
@@ -1275,6 +1288,9 @@
       <button class="visor-game-tile" data-vgame="snake"><i data-lucide="zap"></i><span>Snake</span></button>
       <button class="visor-game-tile" data-vgame="memory"><i data-lucide="layers"></i><span>Memory</span></button>
       <button class="visor-game-tile" data-vgame="connect4"><i data-lucide="circle-dot"></i><span>Connect 4</span></button>
+      <button class="visor-game-tile" data-vgame="rps"><i data-lucide="hand"></i><span>RPS</span></button>
+      <button class="visor-game-tile" data-vgame="g2048"><i data-lucide="hash"></i><span>2048</span></button>
+      <button class="visor-game-tile" data-vgame="guess"><i data-lucide="target"></i><span>Guess</span></button>
       <button class="visor-game-tile" data-vgame="code"><i data-lucide="code-2"></i><span>Code Lab</span></button>
     </div>
   </div>
@@ -1317,7 +1333,7 @@
 
   <!-- Minimal Top HUD (No logo, No headlines) -->
   <div id="top-hud">
-    <div class="status-pill">
+    <div class="status-pill" id="status-pill-btn" title="Click to stop Menteo speaking" style="cursor:pointer;">
       <span class="status-dot pulse" id="status-dot"></span>
       <span id="status-text">Listening</span>
       <span class="badge" id="theme-badge">Core</span>
@@ -1601,12 +1617,16 @@
       voiceActive: true,
       isThinking: false,
       isSpeaking: false,
+      echoMuted: false,
       dockVisible: true,
       theme: 'core',
       location: { city: 'Cairo', country: 'Egypt', code: 'EG', lat: 30.0444, lng: 31.2357, tz: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Africa/Cairo' },
       attachedFile: null,
       tasks: [],
       timetable: [],
+      habits: [],
+      conversations: [],
+      activeConvId: null,
       history: [],
       recordings: [],
       mediaStream: null,
@@ -1622,8 +1642,32 @@
       if (typeof saved.sfxEnabled === 'boolean') state.sfxEnabled = saved.sfxEnabled;
       if (Array.isArray(saved.tasks)) state.tasks = saved.tasks;
       if (Array.isArray(saved.timetable)) state.timetable = saved.timetable;
+      if (Array.isArray(saved.habits)) state.habits = saved.habits;
       if (Array.isArray(saved.history)) state.history = saved.history;
+      if (Array.isArray(saved.conversations)) state.conversations = saved.conversations;
+      if (saved.activeConvId) state.activeConvId = saved.activeConvId;
     } catch (_) {}
+
+    function ensureActiveConv() {
+      if (!Array.isArray(state.conversations)) state.conversations = [];
+      if (!state.conversations.length) {
+        const seedMsgs = Array.isArray(state.history) ? state.history.slice(0, 120) : [];
+        const firstUser = seedMsgs.slice().reverse().find(m => m.role === 'user');
+        const id = 'conv_' + Date.now();
+        state.conversations.unshift({
+          id,
+          title: firstUser ? firstUser.text.slice(0, 34) : 'New Chat',
+          pinned: false,
+          updatedAt: Date.now(),
+          messages: seedMsgs
+        });
+        state.activeConvId = id;
+      }
+      let active = state.conversations.find(c => c.id === state.activeConvId);
+      if (!active) { active = state.conversations[0]; state.activeConvId = active.id; }
+      return active;
+    }
+    ensureActiveConv();
 
     function saveState() {
       try {
@@ -1633,21 +1677,56 @@
           sfxEnabled: state.sfxEnabled,
           tasks: state.tasks,
           timetable: state.timetable,
+          habits: state.habits,
+          conversations: state.conversations.slice(0, 50),
+          activeConvId: state.activeConvId,
           history: state.history.slice(0, 120)
         }));
       } catch (_) {}
     }
 
+    function createNewConversation(switchNow = true) {
+      const id = 'conv_' + Date.now() + '_' + Math.floor(Math.random() * 999);
+      const conv = { id, title: 'New Chat', pinned: false, updatedAt: Date.now(), messages: [] };
+      state.conversations.unshift(conv);
+      if (switchNow) {
+        state.activeConvId = id;
+        state.history = [];
+        renderFloatingTranscript();
+        if (typeof chatStageOpen !== 'undefined' && chatStageOpen) renderLLMChat();
+      }
+      saveState();
+      return conv;
+    }
+
+    function switchConversation(id) {
+      const c = state.conversations.find(x => x.id === id);
+      if (!c) return;
+      state.activeConvId = c.id;
+      state.history = Array.isArray(c.messages) ? c.messages.slice() : [];
+      saveState();
+      renderFloatingTranscript();
+      if (typeof chatStageOpen !== 'undefined' && chatStageOpen) renderLLMChat();
+      showCaption(c.title, 'Chat');
+    }
+
     function logHistory(role, text, tag = '') {
       if (!text || !text.trim()) return;
-      state.history.unshift({
+      const entry = {
         id: Date.now() + Math.random(),
         role,
-        text: text.trim().slice(0, 800),
+        text: text.trim().slice(0, 1400),
         tag,
         time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-      });
+      };
+      state.history.unshift(entry);
       if (state.history.length > 120) state.history.length = 120;
+      const conv = ensureActiveConv();
+      conv.messages = state.history.slice(0, 120);
+      conv.updatedAt = Date.now();
+      if (role === 'user' && (conv.title === 'New Chat' || !conv.title)) {
+        conv.title = text.trim().replace(/\s+/g, ' ').slice(0, 36);
+      }
       saveState();
       renderFloatingTranscript();
       if (typeof chatStageOpen !== 'undefined' && chatStageOpen) renderLLMChat();
@@ -2343,6 +2422,9 @@
       else if (key === 'snake') toolSnake();
       else if (key === 'memory') toolMemory();
       else if (key === 'connect4') toolConnect4();
+      else if (key === 'rps') toolRPS();
+      else if (key === 'g2048') tool2048();
+      else if (key === 'guess') toolGuess();
       else if (key === 'code') toolCodeCanvas();
     }
 
@@ -2504,6 +2586,7 @@ ${txt}`);
           <button class="tool-tile" data-open="code"><i data-lucide="code-2"></i><span>${t('codeCanvas')}</span></button>
           <button class="tool-tile" data-open="pomo"><i data-lucide="timer"></i><span>Focus Timer</span></button>
           <button class="tool-tile" data-open="notes"><i data-lucide="sticky-note"></i><span>Quick Notes</span></button>
+          <button class="tool-tile" data-open="habits"><i data-lucide="flame"></i><span>Habits</span></button>
           <button class="tool-tile" data-open="calc"><i data-lucide="calculator"></i><span>Calculator</span></button>
           <button class="tool-tile" data-open="convert"><i data-lucide="arrow-left-right"></i><span>Converter</span></button>
           <button class="tool-tile" data-open="translate"><i data-lucide="languages"></i><span>Translator</span></button>
@@ -2521,7 +2604,9 @@ ${txt}`);
           <button class="tool-tile" data-open="prayer"><i data-lucide="moon-star"></i><span>${t('prayerTimes')}</span></button>
           <button class="tool-tile" data-open="firstaid"><i data-lucide="heart-pulse"></i><span>${t('firstAid')}</span></button>
           <button class="tool-tile" data-open="emergency"><i data-lucide="phone-call"></i><span>${t('emergency')}</span></button>
-          <button class="tool-tile" data-open="history"><i data-lucide="history"></i><span>${t('history')}</span></button>
+          <button class="tool-tile" data-open="breathe"><i data-lucide="wind"></i><span>Breathing</span></button>
+          <button class="tool-tile" data-open="passgen"><i data-lucide="key-round"></i><span>Passwords</span></button>
+          <button class="tool-tile" data-open="history"><i data-lucide="messages-square"></i><span>Chats</span></button>
         </div>
 
         <div class="tools-section-title">${state.lang === 'ar' ? 'الألعاب' : 'Games'}</div>
@@ -2532,6 +2617,9 @@ ${txt}`);
           <button class="tool-tile" data-open="snake"><i data-lucide="zap"></i><span>${t('snake')}</span></button>
           <button class="tool-tile" data-open="memory"><i data-lucide="layers"></i><span>${t('memory')}</span></button>
           <button class="tool-tile" data-open="connect4"><i data-lucide="circle-dot"></i><span>${t('connect4')}</span></button>
+          <button class="tool-tile" data-open="rps"><i data-lucide="hand"></i><span>RPS</span></button>
+          <button class="tool-tile" data-open="g2048"><i data-lucide="hash"></i><span>2048</span></button>
+          <button class="tool-tile" data-open="guess"><i data-lucide="target"></i><span>Guess</span></button>
         </div>
       `;
       const win = openFloatingWindow('tools', t('tools'), 'layout-grid', html, { width: 'min(94vw, 400px)' });
@@ -2554,6 +2642,9 @@ ${txt}`);
           else if (k === 'convert') toolConverter();
           else if (k === 'translate') toolTranslator();
           else if (k === 'weather') toolWeather();
+          else if (k === 'habits') toolHabits();
+          else if (k === 'breathe') toolBreathing();
+          else if (k === 'passgen') toolPassGen();
           else if (k === 'visor-games') { showVisorGames(true); win.remove(); delete openWindows.tools; }
           else launchGame(k);
         });
@@ -2668,37 +2759,153 @@ ${txt}`);
        11. PREVIOUS CHATS HISTORY
     ============================================================ */
     function toolHistory() {
-      const win = openFloatingWindow('history', t('history'), 'history', `
-        <div style="display:flex;gap:6px;margin-bottom:9px;">
-          <input id="hist-search" class="input" placeholder="${t('searchHistory')}" />
-          <button id="hist-clear" class="btn danger"><i data-lucide="trash-2" style="width:13px;height:13px;"></i></button>
+      ensureActiveConv();
+      let activeTab = 'chats';
+      const win = openFloatingWindow('history', state.lang === 'ar' ? 'إدارة المحادثات' : 'Conversations', 'messages-square', `
+        <div style="display:flex;gap:6px;margin-bottom:8px;">
+          <input id="hist-search" class="input" placeholder="${state.lang === 'ar' ? 'بحث...' : 'Search chats or messages...'}" />
+          <button id="hist-new" class="btn" title="New Chat" style="white-space:nowrap;display:inline-flex;align-items:center;gap:4px;"><i data-lucide="plus" style="width:13px;height:13px;"></i><span>New</span></button>
         </div>
-        <div id="hist-list"></div>
-      `, { width: 'min(94vw, 410px)' });
+        <div class="conv-tabs">
+          <button class="conv-tab active" data-ctab="chats">Chats (${state.conversations.length})</button>
+          <button class="conv-tab" data-ctab="msgs">Messages</button>
+        </div>
+        <div id="hist-list" style="max-height:290px;overflow-y:auto;"></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:9px;padding-top:8px;border-top:1px solid rgba(255,255,255,0.08);">
+          <button id="hist-export" class="mini-btn" style="display:inline-flex;align-items:center;gap:4px;"><i data-lucide="download" style="width:11px;height:11px;"></i><span>Export</span></button>
+          <button id="hist-clear" class="mini-btn danger" style="display:inline-flex;align-items:center;gap:4px;"><i data-lucide="trash-2" style="width:11px;height:11px;"></i><span>Clear All</span></button>
+        </div>
+      `, { width: 'min(94vw, 430px)' });
       const list = win.querySelector('#hist-list');
       const sInp = win.querySelector('#hist-search');
+      const tabBtns = win.querySelectorAll('[data-ctab]');
+
       function render(q = '') {
         const term = q.trim().toLowerCase();
-        const items = state.history.filter(m => !term || m.text.toLowerCase().includes(term));
-        if (!items.length) {
-          list.innerHTML = `<div class="muted" style="text-align:center;padding:24px 0;">${t('noHistory')}</div>`;
+        win.querySelector('[data-ctab="chats"]').textContent = `Chats (${state.conversations.length})`;
+        if (activeTab === 'chats') {
+          const sorted = state.conversations.slice().sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || (b.updatedAt || 0) - (a.updatedAt || 0));
+          const items = sorted.filter(c => !term || c.title.toLowerCase().includes(term) || (c.messages || []).some(m => m.text.toLowerCase().includes(term)));
+          if (!items.length) {
+            list.innerHTML = `<div class="muted" style="text-align:center;padding:24px 0;">${t('noHistory')}</div>`;
+            return;
+          }
+          list.innerHTML = items.map(c => {
+            const count = (c.messages || []).length;
+            const last = count ? c.messages[0].text.slice(0, 62) : 'Empty conversation';
+            return `
+              <div class="conv-card ${c.id === state.activeConvId ? 'active' : ''}" data-open-conv="${c.id}">
+                <div class="row-between" style="gap:6px;">
+                  <div style="min-width:0;flex:1;">
+                    <div style="font-size:12.5px;font-weight:600;color:#f3f0ff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:5px;">
+                      ${c.pinned ? '<i data-lucide="pin" style="width:11px;height:11px;color:var(--accent);flex-shrink:0;"></i>' : ''}
+                      <span>${escapeHtml(c.title || 'New Chat')}</span>
+                    </div>
+                    <div class="muted" style="font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px;">${count} msg · ${escapeHtml(last)}</div>
+                  </div>
+                  <div class="conv-actions">
+                    <button class="mini-btn" data-pin-conv="${c.id}" title="${c.pinned ? 'Unpin' : 'Pin'}"><i data-lucide="${c.pinned ? 'pin-off' : 'pin'}" style="width:11px;height:11px;"></i></button>
+                    <button class="mini-btn" data-ren-conv="${c.id}" title="Rename"><i data-lucide="pencil" style="width:11px;height:11px;"></i></button>
+                    <button class="mini-btn danger" data-del-conv="${c.id}" title="Delete"><i data-lucide="trash-2" style="width:11px;height:11px;"></i></button>
+                  </div>
+                </div>
+              </div>`;
+          }).join('');
+          list.querySelectorAll('[data-open-conv]').forEach(el => {
+            el.addEventListener('click', (e) => {
+              if (e.target.closest('button')) return;
+              switchConversation(el.dataset.openConv);
+              render(sInp.value);
+            });
+          });
+          list.querySelectorAll('[data-pin-conv]').forEach(b => b.addEventListener('click', () => {
+            const c = state.conversations.find(x => x.id === b.dataset.pinConv);
+            if (c) { c.pinned = !c.pinned; saveState(); render(sInp.value); }
+          }));
+          list.querySelectorAll('[data-ren-conv]').forEach(b => b.addEventListener('click', () => {
+            const c = state.conversations.find(x => x.id === b.dataset.renConv);
+            if (!c) return;
+            const card = b.closest('.conv-card');
+            if (!card || card.querySelector('.ren-inline')) return;
+            const row = document.createElement('div');
+            row.className = 'ren-inline';
+            row.style.cssText = 'display:flex;gap:5px;margin-top:7px;';
+            row.innerHTML = `<input class="input" style="padding:4px 8px;font-size:11.5px;" value="${escapeHtml(c.title)}" /><button class="mini-btn" style="background:rgba(var(--accent-rgb),0.3);color:#fff;">Save</button>`;
+            card.appendChild(row);
+            const ri = row.querySelector('input');
+            const commit = () => { const nv = ri.value.trim(); if (nv) { c.title = nv.slice(0, 48); saveState(); } render(sInp.value); };
+            row.querySelector('button').addEventListener('click', commit);
+            ri.addEventListener('keydown', e => { if (e.key === 'Enter') commit(); if (e.key === 'Escape') render(sInp.value); });
+            ri.focus(); ri.select();
+          }));
+          list.querySelectorAll('[data-del-conv]').forEach(b => b.addEventListener('click', () => {
+            const id = b.dataset.delConv;
+            state.conversations = state.conversations.filter(x => x.id !== id);
+            if (state.activeConvId === id) {
+              if (!state.conversations.length) createNewConversation(true);
+              else switchConversation(state.conversations[0].id);
+            }
+            saveState(); render(sInp.value); showToast('Conversation deleted');
+          }));
+        } else {
+          const items = state.history.filter(m => !term || m.text.toLowerCase().includes(term));
+          if (!items.length) {
+            list.innerHTML = `<div class="muted" style="text-align:center;padding:24px 0;">${t('noHistory')}</div>`;
+            return;
+          }
+          list.innerHTML = items.map(m => `
+            <div class="hist-msg ${m.role === 'user' ? 'user' : 'ai'}">
+              <div class="hist-meta">
+                <strong style="color:${m.role === 'user' ? '#e9d5ff' : 'var(--accent)'};">${m.role === 'user' ? 'You' : (m.tag || 'Menteo')}</strong>
+                <span>${escapeHtml(m.time || '')}</span>
+              </div>
+              <div style="white-space:pre-wrap;">${escapeHtml(m.text)}</div>
+            </div>`).join('');
+        }
+        if (window.lucide) lucide.createIcons();
+      }
+      tabBtns.forEach(b => b.addEventListener('click', () => {
+        activeTab = b.dataset.ctab;
+        tabBtns.forEach(x => x.classList.toggle('active', x === b));
+        render(sInp.value);
+      }));
+      sInp.addEventListener('input', () => render(sInp.value));
+      win.querySelector('#hist-new').addEventListener('click', () => {
+        createNewConversation(true);
+        render(sInp.value);
+        showToast('Started new conversation');
+      });
+      win.querySelector('#hist-export').addEventListener('click', () => {
+        const c = ensureActiveConv();
+        const txt = (c.messages || []).slice().reverse().map(m => `[${m.time || ''}] ${m.role === 'user' ? 'You' : (m.tag || 'Menteo')}: ${m.text}`).join('\n\n');
+        const blob = new Blob([`${c.title}\n${'='.repeat(24)}\n\n${txt || '(empty)'}`], { type: 'text/plain;charset=utf-8' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `${(c.title || 'menteo-chat').replace(/[^a-z0-9-_]+/gi, '_')}.txt`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+        showToast('Exported conversation');
+      });
+      let clearArmed = false, clearTimer = null;
+      const clearBtn = win.querySelector('#hist-clear');
+      clearBtn.addEventListener('click', () => {
+        if (!clearArmed) {
+          clearArmed = true;
+          clearBtn.innerHTML = '<i data-lucide="alert-triangle" style="width:11px;height:11px;"></i><span>Confirm?</span>';
+          if (window.lucide) lucide.createIcons();
+          clearTimeout(clearTimer);
+          clearTimer = setTimeout(() => { clearArmed = false; clearBtn.innerHTML = '<i data-lucide="trash-2" style="width:11px;height:11px;"></i><span>Clear All</span>'; if (window.lucide) lucide.createIcons(); }, 3200);
           return;
         }
-        list.innerHTML = items.map(m => `
-          <div class="hist-msg ${m.role === 'user' ? 'user' : 'ai'}">
-            <div class="hist-meta">
-              <strong style="color:${m.role === 'user' ? '#e9d5ff' : 'var(--accent)'};">${m.role === 'user' ? 'You' : (m.tag || 'Menteo')}</strong>
-              <span>${escapeHtml(m.time || '')}</span>
-            </div>
-            <div style="white-space:pre-wrap;">${escapeHtml(m.text)}</div>
-          </div>
-        `).join('');
-      }
-      render();
-      sInp.addEventListener('input', () => render(sInp.value));
-      win.querySelector('#hist-clear').addEventListener('click', () => {
-        state.history = []; saveState(); render(); showToast('History cleared');
+        clearArmed = false; clearTimeout(clearTimer);
+        state.conversations = [];
+        state.history = [];
+        createNewConversation(true);
+        saveState(); render(); showToast('All conversations cleared');
+        clearBtn.innerHTML = '<i data-lucide="trash-2" style="width:11px;height:11px;"></i><span>Clear All</span>';
+        if (window.lucide) lucide.createIcons();
       });
+      render();
     }
 
     /* ============================================================
@@ -3373,25 +3580,299 @@ ${txt}`);
     state.lastSpokenText = '';
     state.lastSpokenEndAt = 0;
 
+    /* ============================================================
+       MORE TOOLS: HABIT TRACKER, BREATHING GUIDE, PASSWORD GENERATOR
+    ============================================================ */
+    function toolHabits(autoAdd = null) {
+      setAgentTheme('tasks');
+      if (!Array.isArray(state.habits)) state.habits = [];
+      if (autoAdd && !state.habits.some(h => h.name.toLowerCase() === autoAdd.toLowerCase())) {
+        state.habits.unshift({ id: Date.now(), name: autoAdd, streak: 0, lastDay: '' });
+        saveState();
+      }
+      const today = new Date().toISOString().slice(0, 10);
+      const win = openFloatingWindow('habits', state.lang === 'ar' ? 'تتبع العادات' : 'Habit Tracker', 'flame', `
+        <div style="display:flex;gap:6px;margin-bottom:9px;">
+          <input id="hb-in" class="input" placeholder="New habit (e.g. Drink water)" />
+          <button id="hb-add" class="btn">${t('add')}</button>
+        </div>
+        <div id="hb-list"></div>
+      `);
+      const list = win.querySelector('#hb-list'), inp = win.querySelector('#hb-in');
+      const render = () => {
+        if (!state.habits.length) { list.innerHTML = '<div class="muted" style="text-align:center;padding:16px 0;">No habits yet.</div>'; return; }
+        list.innerHTML = state.habits.map(h => {
+          const done = h.lastDay === today;
+          return `<div class="card row-between" style="padding:8px 10px;">
+            <label style="display:flex;align-items:center;gap:8px;flex:1;cursor:pointer;">
+              <input type="checkbox" ${done ? 'checked' : ''} data-hbc="${h.id}" />
+              <div>
+                <div style="font-size:12.5px;${done ? 'text-decoration:line-through;opacity:.6;' : ''}">${escapeHtml(h.name)}</div>
+                <div class="muted" style="font-size:10.5px;">Streak: ${h.streak || 0} day${(h.streak || 0) === 1 ? '' : 's'}</div>
+              </div>
+            </label>
+            <button class="mini-btn danger" data-hbd="${h.id}"><i data-lucide="trash-2" style="width:11px;height:11px;"></i></button>
+          </div>`;
+        }).join('');
+        list.querySelectorAll('[data-hbc]').forEach(c => c.addEventListener('change', () => {
+          const h = state.habits.find(x => String(x.id) === c.dataset.hbc);
+          if (!h) return;
+          if (c.checked) { if (h.lastDay !== today) { h.streak = (h.streak || 0) + 1; h.lastDay = today; playChime('move'); mascot3D.setEmotion('happy', 2.4); } }
+          else { h.streak = Math.max(0, (h.streak || 1) - 1); h.lastDay = ''; }
+          saveState(); render();
+        }));
+        list.querySelectorAll('[data-hbd]').forEach(b => b.addEventListener('click', () => {
+          state.habits = state.habits.filter(x => String(x.id) !== b.dataset.hbd); saveState(); render();
+        }));
+        if (window.lucide) lucide.createIcons();
+      };
+      render();
+      const add = () => {
+        const v = inp.value.trim(); if (!v) return;
+        state.habits.unshift({ id: Date.now() + Math.random(), name: v, streak: 0, lastDay: '' });
+        inp.value = ''; saveState(); render(); playChime('move');
+      };
+      win.querySelector('#hb-add').addEventListener('click', add);
+      inp.addEventListener('keydown', e => { if (e.key === 'Enter') add(); });
+    }
+
+    function toolBreathing() {
+      setAgentTheme('core'); mascot3D.setEmotion('neutral', 4);
+      const win = openFloatingWindow('breathe', state.lang === 'ar' ? 'تمرين التنفس' : 'Breathing Guide', 'wind', `
+        <div style="text-align:center;">
+          <div class="breath-ring" id="br-ring">Ready</div>
+          <div class="muted" id="br-sub" style="margin-bottom:10px;">4-4-4-4 Box Breathing</div>
+          <button id="br-toggle" class="btn" style="min-width:130px;">Start</button>
+        </div>
+      `, { width: 'min(92vw, 310px)' });
+      const ring = win.querySelector('#br-ring'), sub = win.querySelector('#br-sub'), btn = win.querySelector('#br-toggle');
+      const phases = [['Inhale', 1.28, 'Breathe in slowly...'], ['Hold', 1.28, 'Hold gently...'], ['Exhale', 0.86, 'Release slowly...'], ['Rest', 0.86, 'Relax...']];
+      let timer = null, idx = 0, cycles = 0;
+      const step = () => {
+        const [lbl, sc, txt] = phases[idx];
+        ring.textContent = lbl; ring.style.transform = `scale(${sc})`;
+        sub.textContent = `${txt} (Cycle ${cycles + 1})`;
+        idx = (idx + 1) % 4;
+        if (idx === 0) cycles++;
+      };
+      btn.addEventListener('click', () => {
+        if (timer) { clearInterval(timer); timer = null; btn.textContent = 'Start'; ring.textContent = 'Ready'; ring.style.transform = 'scale(1)'; sub.textContent = '4-4-4-4 Box Breathing'; }
+        else { idx = 0; cycles = 0; btn.textContent = 'Stop'; step(); timer = setInterval(step, 4000); }
+      });
+      const closeBtn = win.querySelector('.float-win-close');
+      if (closeBtn) closeBtn.addEventListener('click', () => { if (timer) clearInterval(timer); });
+    }
+
+    function toolPassGen() {
+      setAgentTheme('code');
+      const win = openFloatingWindow('passgen', state.lang === 'ar' ? 'مولد كلمات المرور' : 'Password Generator', 'key-round', `
+        <div style="display:flex;gap:6px;margin-bottom:10px;">
+          <input id="pg-out" class="input" readonly style="font-family:'JetBrains Mono',monospace;font-size:12.5px;" />
+          <button id="pg-copy" class="btn"><i data-lucide="copy" style="width:13px;height:13px;"></i></button>
+        </div>
+        <div style="margin-bottom:8px;">
+          <div class="row-between muted" style="font-size:11.5px;margin-bottom:4px;"><span>Length</span><strong id="pg-len-lbl">16</strong></div>
+          <input id="pg-len" type="range" min="8" max="40" value="16" style="width:100%;" />
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:12px;margin-bottom:10px;">
+          <label style="display:flex;gap:6px;align-items:center;"><input type="checkbox" id="pg-up" checked />Uppercase</label>
+          <label style="display:flex;gap:6px;align-items:center;"><input type="checkbox" id="pg-lo" checked />Lowercase</label>
+          <label style="display:flex;gap:6px;align-items:center;"><input type="checkbox" id="pg-num" checked />Numbers</label>
+          <label style="display:flex;gap:6px;align-items:center;"><input type="checkbox" id="pg-sym" checked />Symbols</label>
+        </div>
+        <button id="pg-gen" class="btn" style="width:100%;">Generate New</button>
+      `, { width: 'min(92vw, 340px)' });
+      const out = win.querySelector('#pg-out'), len = win.querySelector('#pg-len'), lbl = win.querySelector('#pg-len-lbl');
+      const gen = () => {
+        lbl.textContent = len.value;
+        let chars = '';
+        if (win.querySelector('#pg-up').checked) chars += 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+        if (win.querySelector('#pg-lo').checked) chars += 'abcdefghijklmnopqrstuvwxyz';
+        if (win.querySelector('#pg-num').checked) chars += '0123456789';
+        if (win.querySelector('#pg-sym').checked) chars += '!@#$%^&*()-_=+[]{}';
+        if (!chars) chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
+        const arr = new Uint32Array(Number(len.value));
+        crypto.getRandomValues(arr);
+        out.value = Array.from(arr, x => chars[x % chars.length]).join('');
+      };
+      gen();
+      len.addEventListener('input', gen);
+      win.querySelector('#pg-gen').addEventListener('click', gen);
+      win.querySelectorAll('input[type="checkbox"]').forEach(c => c.addEventListener('change', gen));
+      win.querySelector('#pg-copy').addEventListener('click', () => {
+        navigator.clipboard?.writeText(out.value).catch(() => {});
+        showToast('Password copied');
+      });
+      if (window.lucide) lucide.createIcons();
+    }
+
+    /* ============================================================
+       MORE GAMES: ROCK PAPER SCISSORS, 2048, NUMBER GUESS (Voice-Ready!)
+    ============================================================ */
+    function toolRPS() {
+      setAgentTheme('games'); mascot3D.setEmotion('excited', 3.5);
+      let you = 0, ai = 0;
+      const win = openFloatingWindow('rps', 'Rock Paper Scissors', 'hand', `
+        <div class="row-between" style="margin-bottom:10px;font-size:12px;">
+          <span>You: <strong id="rps-y">0</strong></span>
+          <span id="rps-st" class="muted">Pick or say rock / paper / scissors</span>
+          <span>Menteo: <strong id="rps-a">0</strong></span>
+        </div>
+        <div style="display:flex;gap:8px;margin-bottom:10px;">
+          <button class="rps-btn" data-rps="rock"><i data-lucide="gem"></i><span>Rock</span></button>
+          <button class="rps-btn" data-rps="paper"><i data-lucide="file-text"></i><span>Paper</span></button>
+          <button class="rps-btn" data-rps="scissors"><i data-lucide="scissors"></i><span>Scissors</span></button>
+        </div>
+        <button id="rps-r" class="btn secondary" style="width:100%;">${t('restart')}</button>
+      `, { width: 'min(92vw, 350px)' });
+      const st = win.querySelector('#rps-st'), yEl = win.querySelector('#rps-y'), aEl = win.querySelector('#rps-a');
+      const opts = ['rock', 'paper', 'scissors'];
+      const play = (pick) => {
+        const bot = opts[Math.floor(Math.random() * 3)];
+        let res = 'Draw';
+        if (pick === bot) { mascot3D.setEmotion('neutral', 2); }
+        else if ((pick === 'rock' && bot === 'scissors') || (pick === 'paper' && bot === 'rock') || (pick === 'scissors' && bot === 'paper')) {
+          you++; res = 'You win!'; mascot3D.setEmotion('happy', 3); playChime('win');
+        } else {
+          ai++; res = 'Menteo wins!'; mascot3D.setEmotion('excited', 3); playChime('move');
+        }
+        yEl.textContent = you; aEl.textContent = ai;
+        st.textContent = `You: ${pick} vs Menteo: ${bot} — ${res}`;
+      };
+      win.querySelectorAll('[data-rps]').forEach(b => b.addEventListener('click', () => play(b.dataset.rps)));
+      win.querySelector('#rps-r').addEventListener('click', () => { you = 0; ai = 0; yEl.textContent = 0; aEl.textContent = 0; st.textContent = 'Score reset'; });
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function tool2048() {
+      setAgentTheme('games'); mascot3D.setEmotion('excited', 3.5);
+      let board = Array(16).fill(0), score = 0;
+      const win = openFloatingWindow('g2048', '2048', 'hash', `
+        <div class="row-between" style="margin-bottom:8px;">
+          <span style="font-size:12px;">Score: <strong id="g2-sc">0</strong></span>
+          <button id="g2-r" class="mini-btn">${t('restart')}</button>
+        </div>
+        <div class="g2048-grid" id="g2-grid"></div>
+        <div style="display:flex;justify-content:center;gap:6px;margin-top:8px;">
+          <button class="mini-btn" data-g2d="left">Left</button>
+          <button class="mini-btn" data-g2d="up">Up</button>
+          <button class="mini-btn" data-g2d="down">Down</button>
+          <button class="mini-btn" data-g2d="right">Right</button>
+        </div>
+      `, { width: 'min(92vw, 310px)' });
+      const grid = win.querySelector('#g2-grid'), scEl = win.querySelector('#g2-sc');
+      const colors = { 0:'rgba(255,255,255,0.06)', 2:'#3b2f63', 4:'#4c3582', 8:'#6d28d9', 16:'#7c3aed', 32:'#9333ea', 64:'#a855f7', 128:'#2563eb', 256:'#0891b2', 512:'#059669', 1024:'#d97706', 2048:'#e11d48' };
+      const spawn = () => {
+        const empty = board.map((v, i) => v === 0 ? i : -1).filter(i => i >= 0);
+        if (empty.length) board[empty[Math.floor(Math.random() * empty.length)]] = Math.random() < 0.9 ? 2 : 4;
+      };
+      const slideLine = (arr) => {
+        let a = arr.filter(Boolean);
+        for (let i = 0; i < a.length - 1; i++) {
+          if (a[i] === a[i + 1]) { a[i] *= 2; score += a[i]; a[i + 1] = 0; }
+        }
+        a = a.filter(Boolean);
+        while (a.length < 4) a.push(0);
+        return a;
+      };
+      const move = (dir) => {
+        const prev = board.join(',');
+        for (let r = 0; r < 4; r++) {
+          let line;
+          if (dir === 'left' || dir === 'right') {
+            line = [board[r*4], board[r*4+1], board[r*4+2], board[r*4+3]];
+            if (dir === 'right') line.reverse();
+            line = slideLine(line);
+            if (dir === 'right') line.reverse();
+            for (let c = 0; c < 4; c++) board[r*4+c] = line[c];
+          } else {
+            line = [board[r], board[4+r], board[8+r], board[12+r]];
+            if (dir === 'down') line.reverse();
+            line = slideLine(line);
+            if (dir === 'down') line.reverse();
+            for (let c = 0; c < 4; c++) board[c*4+r] = line[c];
+          }
+        }
+        if (board.join(',') !== prev) { spawn(); playChime('move'); }
+        render();
+      };
+      const render = () => {
+        scEl.textContent = score;
+        grid.innerHTML = board.map(v => `<div class="g2048-cell" style="background:${colors[v] || '#f59e0b'};">${v || ''}</div>`).join('');
+      };
+      const reset = () => { board = Array(16).fill(0); score = 0; spawn(); spawn(); render(); };
+      win.querySelector('#g2-r').addEventListener('click', reset);
+      win.querySelectorAll('[data-g2d]').forEach(b => b.addEventListener('click', () => move(b.dataset.g2d)));
+      const keyH = (e) => {
+        if (!document.body.contains(win)) { window.removeEventListener('keydown', keyH); return; }
+        const map = { ArrowLeft:'left', ArrowRight:'right', ArrowUp:'up', ArrowDown:'down' };
+        if (map[e.key] && document.activeElement?.tagName !== 'INPUT' && document.activeElement?.tagName !== 'TEXTAREA') {
+          e.preventDefault(); move(map[e.key]);
+        }
+      };
+      window.addEventListener('keydown', keyH);
+      reset();
+    }
+
+    function toolGuess() {
+      setAgentTheme('games'); mascot3D.setEmotion('happy', 3);
+      let secret = 1 + Math.floor(Math.random() * 100), tries = 0;
+      const win = openFloatingWindow('guess', 'Number Guess', 'target', `
+        <div class="muted" id="ng-st" style="text-align:center;margin-bottom:10px;">Guess a number between 1 and 100</div>
+        <div style="display:flex;gap:6px;margin-bottom:8px;">
+          <input id="ng-in" type="number" min="1" max="100" class="input" placeholder="1 - 100" />
+          <button id="ng-go" class="btn">Try</button>
+        </div>
+        <div class="row-between muted" style="font-size:11.5px;"><span>Attempts: <strong id="ng-tr">0</strong></span><button id="ng-r" class="mini-btn">${t('restart')}</button></div>
+      `, { width: 'min(92vw, 310px)' });
+      const st = win.querySelector('#ng-st'), inp = win.querySelector('#ng-in'), tr = win.querySelector('#ng-tr');
+      const check = () => {
+        const v = Number(inp.value);
+        if (!v || v < 1 || v > 100) return;
+        tries++; tr.textContent = tries; inp.value = '';
+        if (v === secret) { st.textContent = `Exact match (${secret}) in ${tries} tries!`; playChime('win'); mascot3D.setEmotion('excited', 4); }
+        else if (v < secret) { st.textContent = `${v} is too low — go higher!`; mascot3D.setEmotion('thinking', 1.6); }
+        else { st.textContent = `${v} is too high — go lower!`; mascot3D.setEmotion('thinking', 1.6); }
+      };
+      win.querySelector('#ng-go').addEventListener('click', check);
+      inp.addEventListener('keydown', e => { if (e.key === 'Enter') check(); });
+      win.querySelector('#ng-r').addEventListener('click', () => { secret = 1 + Math.floor(Math.random() * 100); tries = 0; tr.textContent = 0; st.textContent = 'New number ready (1-100)!'; });
+    }
+
     function normEcho(str) {
       return String(str || '').toLowerCase().replace(/[^a-z0-9\u0600-\u06FF\s]/g, ' ').replace(/\s+/g, ' ').trim();
     }
 
     const ECHO_STOP = new Set(['i','a','the','is','to','in','it','on','of','and','or','hi','hey','ok','yes','no','you','me','my','up','go']);
+    let echoReleaseTimer = null;
     function isSelfEcho(heard) {
+      if (state.isSpeaking || state.echoMuted) return true;
       const h = normEcho(heard);
       if (!h) return true;
-      // Only guard while speaking or within 1.1s after TTS stops
-      const inCooldown = state.isSpeaking || (Date.now() - state.lastSpokenEndAt < 1100);
+      // Extra tail guard for 1.6s after echo mute lifts
+      const inCooldown = (Date.now() - state.lastSpokenEndAt < 1600);
       if (!inCooldown || !state.lastSpokenText) return false;
       const s = normEcho(state.lastSpokenText);
       if (!s) return false;
-      if (h.length >= 12 && s.includes(h)) return true;
+      if (h.length >= 10 && s.includes(h)) return true;
       const hWords = h.split(' ').filter(w => w.length > 2 && !ECHO_STOP.has(w));
       if (hWords.length < 2) return false;
       const sSet = new Set(s.split(' '));
       const overlap = hWords.filter(w => sSet.has(w)).length / hWords.length;
-      return overlap >= 0.72;
+      return overlap >= 0.55;
+    }
+
+    function muteMicForTTS() {
+      clearTimeout(echoReleaseTimer);
+      state.echoMuted = true;
+      pendingVoiceText = '';
+      clearTimeout(voiceSilenceTimer);
+      state.speechQueue = [];
+      const liveEl = document.getElementById('live-transcript');
+      if (liveEl) { liveEl.textContent = ''; liveEl.classList.remove('visible'); }
+      if (recognition) {
+        try { recognition.abort(); } catch (_) { try { recognition.stop(); } catch (__) {} }
+      }
     }
 
     function finishSpeaking() {
@@ -3400,15 +3881,24 @@ ${txt}`);
       pendingVoiceText = '';
       clearTimeout(voiceSilenceTimer);
       updateStatusUI();
+      clearTimeout(echoReleaseTimer);
+      // 750ms acoustic tail so speaker reverb never leaks back into mic
+      echoReleaseTimer = setTimeout(() => {
+        state.echoMuted = false;
+        if (state.voiceActive && recognition && !state.isSpeaking) {
+          try { recognition.lang = LANG_BCP47[detectLang()] || 'en-US'; recognition.start(); } catch (_) {}
+        }
+      }, 750);
     }
 
     async function speakText(text) {
       if (!state.ttsEnabled || !text) return;
       const bcp47 = LANG_BCP47[detectLang()] || 'en-US';
-      const clean = text.replace(/[*_`#>\[\]]/g, '').slice(0, 440);
+      const clean = String(text).replace(/\[TOOL:[^\]]*\]/gi, '').replace(/[*_`#>\[\]]/g, '').trim().slice(0, 440);
+      if (!clean) return;
       state.lastSpokenText = clean;
       state.isSpeaking = true;
-      pendingVoiceText = ''; clearTimeout(voiceSilenceTimer); state.speechQueue = [];
+      muteMicForTTS();
       updateStatusUI();
 
       if (typeof puter !== 'undefined' && puter.ai && puter.ai.txt2speech) {
@@ -3429,7 +3919,7 @@ ${txt}`);
     }
 
     function fallbackSpeak(clean, bcp47) {
-      if (!('speechSynthesis' in window)) { state.isSpeaking = false; updateStatusUI(); return; }
+      if (!('speechSynthesis' in window)) { finishSpeaking(); return; }
       try {
         speechSynthesis.cancel();
         const u = new SpeechSynthesisUtterance(clean);
@@ -3441,7 +3931,7 @@ ${txt}`);
         u.onend = finishSpeaking;
         u.onerror = finishSpeaking;
         speechSynthesis.speak(u);
-      } catch (_) { state.isSpeaking = false; updateStatusUI(); }
+      } catch (_) { finishSpeaking(); }
     }
 
     /* ============================================================
@@ -3509,7 +3999,72 @@ ${txt}`);
           if (sEl && dEl) { sEl.click(); setTimeout(() => dEl.click(), 120); return true; }
         }
       }
+      // Rock Paper Scissors voice commands
+      if (openWindows.rps) {
+        const m = l.match(/\b(rock|paper|scissors|حجر|ورقة|مقص)\b/i);
+        if (m) {
+          const map = { 'حجر':'rock', 'ورقة':'paper', 'مقص':'scissors' };
+          const pick = map[m[1].toLowerCase()] || m[1].toLowerCase();
+          const btn = openWindows.rps.querySelector(`[data-rps="${pick}"]`);
+          if (btn) { btn.click(); return true; }
+        }
+      }
+      // 2048 voice commands
+      if (openWindows.g2048) {
+        const dMap = [[/(left|يسار)/i,'left'],[/(right|يمين)/i,'right'],[/(up|فوق|اعلى)/i,'up'],[/(down|تحت|اسفل)/i,'down']];
+        for (const [rx, d] of dMap) {
+          if (rx.test(l)) {
+            const btn = openWindows.g2048.querySelector(`[data-g2d="${d}"]`);
+            if (btn) { btn.click(); return true; }
+          }
+        }
+      }
+      // Number Guess voice commands
+      if (openWindows.guess) {
+        const nm = l.match(/\b(100|[1-9]\d?)\b/);
+        if (nm) {
+          const inp = openWindows.guess.querySelector('#ng-in');
+          const go = openWindows.guess.querySelector('#ng-go');
+          if (inp && go) { inp.value = nm[1]; go.click(); return true; }
+        }
+      }
       return false;
+    }
+
+    /* ============================================================
+       ACTIVE AI TOOL-CALLING EXECUTOR (Agent mutates user's tools!)
+    ============================================================ */
+    function executeAgentToolTag(rawTag) {
+      const parts = rawTag.split('|').map(x => x.trim());
+      const act = (parts[0] || '').toLowerCase();
+      if (act === 'add_task' && parts[1]) { toolTasks(parts[1]); return `Added task: ${parts[1]}`; }
+      if (act === 'complete_task' && parts[1]) {
+        const q = parts[1].toLowerCase();
+        const found = state.tasks.find(tk => !tk.done && tk.text.toLowerCase().includes(q));
+        if (found) { found.done = true; saveState(); if (openWindows.tasks) toolTasks(); return `Completed task: ${found.text}`; }
+      }
+      if (act === 'add_note' && parts[1]) {
+        let notes = []; try { notes = JSON.parse(localStorage.getItem('menteo_notes_v1') || '[]'); } catch (_) {}
+        notes.unshift({ id: Date.now(), text: parts[1] });
+        try { localStorage.setItem('menteo_notes_v1', JSON.stringify(notes)); } catch (_) {}
+        toolNotes(); return `Saved note: ${parts[1]}`;
+      }
+      if (act === 'add_event' && parts[1]) {
+        state.timetable.push({ id: Date.now(), title: parts[1], day: parts[2] || 'Mon', time: parts[3] || '09:00' });
+        saveState(); toolTimetable(); return `Added to timetable: ${parts[1]}`;
+      }
+      if (act === 'add_habit' && parts[1]) { toolHabits(parts[1]); return `Added habit: ${parts[1]}`; }
+      if (act === 'check_habit' && parts[1]) {
+        const today = new Date().toISOString().slice(0, 10);
+        const h = (state.habits || []).find(x => x.name.toLowerCase().includes(parts[1].toLowerCase()));
+        if (h && h.lastDay !== today) { h.streak = (h.streak || 0) + 1; h.lastDay = today; saveState(); if (openWindows.habits) toolHabits(); return `Checked habit: ${h.name}`; }
+      }
+      if (act === 'open_game' && parts[1]) { launchGame(parts[1]); return `Opened game: ${parts[1]}`; }
+      if (act === 'open_tool' && parts[1]) {
+        const m = { tasks:toolTasks, notes:toolNotes, timetable:toolTimetable, habits:toolHabits, pomo:toolPomodoro, calc:toolCalculator, weather:toolWeather, prayer:toolPrayerTimes, clock:toolClock, firstaid:toolFirstAid, emergency:toolEmergency, breathe:toolBreathing, passgen:toolPassGen, history:toolHistory, code:toolCodeCanvas, player:toolAudioPlayer, audio:toolAudioStudio };
+        if (m[parts[1]]) { m[parts[1]](); return `Opened ${parts[1]}`; }
+      }
+      return '';
     }
 
     async function handleUserRequest(rawText, attachedFile = null) {
@@ -3557,6 +4112,11 @@ ${txt}`);
       if (/(connect\s*4|كونكت)/i.test(lower)) { stopThinkingUX(); launchGame('connect4'); return; }
       if (/(chess|شطرنج)/i.test(lower)) { stopThinkingUX(); launchGame('chess'); return; }
       if (/(tic[\s-]*tac[\s-]*toe|\bxo\b|إكس\s*أو|اكس\s*او)/i.test(lower)) { stopThinkingUX(); launchGame('ttt'); return; }
+      if (/(rock\s*paper\s*scissors|\brps\b|حجر\s*ورقة\s*مقص)/i.test(lower)) { stopThinkingUX(); launchGame('rps'); return; }
+      if (/(2048)/i.test(lower)) { stopThinkingUX(); launchGame('g2048'); return; }
+      if (/(number\s*guess|guess\s*game|خمن\s*الرقم)/i.test(lower)) { stopThinkingUX(); launchGame('guess'); return; }
+      if (/(breath|breathing|تنفس)/i.test(lower)) { stopThinkingUX(); toolBreathing(); return; }
+      if (/(password|passgen|كلمة\s*مرور)/i.test(lower)) { stopThinkingUX(); toolPassGen(); return; }
       if (/(prayer|salah|salat|adhan|fajr|dhuhr|asr|maghrib|isha|صلا|الصلاة|مواقيت|أذان)/i.test(lower)) {
         await toolPrayerTimes(); stopThinkingUX(); return;
       }
@@ -3585,17 +4145,42 @@ ${txt}`);
       if (/(translate|ترجم)/i.test(lower)) { stopThinkingUX(); toolTranslator(); return; }
       if (/(calculator|حاسبة)/i.test(lower)) { stopThinkingUX(); toolCalculator(); return; }
       if (/(convert|محول)/i.test(lower)) { stopThinkingUX(); toolConverter(); return; }
+      if (/(add habit|new habit|أضف عادة|اضف عادة)/i.test(lower)) {
+        const hv = text.replace(/^(add habit|new habit|أضف عادة|اضف عادة)\s*:?\s*/i, '').trim() || text;
+        stopThinkingUX(); toolHabits(hv);
+        const hm = `Added habit: ${hv}`;
+        showCaption(hm, 'Habits'); logHistory('ai', hm, 'Habits'); speakText(hm); return;
+      }
+      if (/(habits?|عادات)/i.test(lower)) { stopThinkingUX(); toolHabits(); return; }
+      if (/(add note|save note|take a note|أضف ملاحظة|اضف ملاحظة|احفظ ملاحظة)/i.test(lower)) {
+        const nv = text.replace(/^(add note|save note|take a note|أضف ملاحظة|اضف ملاحظة|احفظ ملاحظة)\s*:?\s*/i, '').trim() || text;
+        stopThinkingUX();
+        let notes = []; try { notes = JSON.parse(localStorage.getItem('menteo_notes_v1') || '[]'); } catch (_) {}
+        notes.unshift({ id: Date.now(), text: nv });
+        try { localStorage.setItem('menteo_notes_v1', JSON.stringify(notes)); } catch (_) {}
+        toolNotes();
+        const nm = `Saved note: ${nv}`;
+        showCaption(nm, 'Quick Notes'); logHistory('ai', nm, 'Quick Notes'); speakText(nm); return;
+      }
       if (/(note|ملاحظ)/i.test(lower)) { stopThinkingUX(); toolNotes(); return; }
 
       setAgentTheme('core');
       const liveFrame = (liveVisionEnabled && state.mediaStream) ? (captureCurrentFrame() || state.latestVisionFrame) : null;
       const visionNote = liveFrame ? ' (The user is sharing a live video/screen feed right now — answer using what you see in the image if relevant.)' : '';
       const recentCtx = state.history.slice(0, 6).reverse().map(m => `${m.role==='user'?'User':'Menteo'}: ${m.text}`).join('\n');
-      const prompt = `You are Menteo, a warm, sharp AI agent by Codenix. Reply directly in ${state.lang}.${visionNote} Whenever you provide code, wrap it in a clean fenced code block (e.g. \`\`\`html ... \`\`\`).\nRecent context:\n${recentCtx}\nUser: ${text}`;
+      const toolCtx = `User Tools Snapshot — Tasks (${state.tasks.length}): ${state.tasks.slice(0,5).map(x=>(x.done?'[x] ':'[ ] ')+x.text).join('; ') || 'none'} | Habits (${(state.habits||[]).length}): ${(state.habits||[]).slice(0,4).map(x=>x.name).join(', ') || 'none'} | Timetable (${state.timetable.length}): ${state.timetable.slice(0,4).map(x=>x.title+' '+x.day+' '+x.time).join('; ') || 'none'}.`;
+      const toolGuide = `You can directly execute actions inside the user's tools by appending ONE tag when needed: [TOOL:add_task|title], [TOOL:complete_task|title], [TOOL:add_note|text], [TOOL:add_event|title|Day|HH:MM], [TOOL:add_habit|name], [TOOL:check_habit|name], [TOOL:open_game|ttt/chess/snake/memory/connect4/rps/g2048/guess], [TOOL:open_tool|tasks/notes/timetable/habits/pomo/calc/weather/prayer/clock/firstaid/emergency/breathe/passgen/history/code].`;
+      const prompt = `You are Menteo, a warm, sharp AI agent by Codenix. Reply directly in ${state.lang}.${visionNote} ${toolCtx} ${toolGuide} Whenever you provide code, wrap it in a clean fenced code block (e.g. \`\`\`html ... \`\`\`).\nRecent context:\n${recentCtx}\nUser: ${text}`;
       setChatStage(true);
-      const reply = await askAI(prompt, liveFrame);
+      const rawReply = await askAI(prompt, liveFrame);
       stopThinkingUX();
-      logHistory('ai', reply, liveFrame ? 'Menteo Vision' : 'Menteo');
+      const toolResults = [];
+      const reply = String(rawReply || '').replace(/\[TOOL:([^\]]+)\]/gi, (_, inner) => {
+        const res = executeAgentToolTag(inner);
+        if (res) toolResults.push(res);
+        return '';
+      }).trim() || (toolResults.join(' · ') || 'Done!');
+      logHistory('ai', reply, toolResults.length ? 'Menteo Tool' : (liveFrame ? 'Menteo Vision' : 'Menteo'));
       renderLLMChat();
 
       // Auto-open ANY generated code block in Code Canvas with live preview & error check!
@@ -3646,24 +4231,18 @@ ${txt}`);
           if (e.results[i].isFinal) finalStr += tr; else interim += tr;
         }
         const combined = (finalStr || interim).trim();
+        if (state.isSpeaking || state.echoMuted) {
+          pendingVoiceText = '';
+          clearTimeout(voiceSilenceTimer);
+          return;
+        }
         if (combined) {
-          // Drop Menteo's own TTS speaker echo completely!
           if (isSelfEcho(combined)) {
             userSpeakStart = 0;
             pendingVoiceText = '';
             clearTimeout(voiceSilenceTimer);
             return;
           }
-          // While agent is speaking, require deliberate >2s non-echo speech to interrupt
-          if (!userSpeakStart) userSpeakStart = Date.now();
-          const spokeMs = Date.now() - userSpeakStart;
-
-          // If user keeps speaking > 2 seconds while agent is talking, INTERRUPT agent immediately!
-          if ((state.isSpeaking || state.isThinking) && spokeMs >= 2000) {
-            interruptAgentSpeech();
-            stopThinkingUX();
-          }
-
           pendingVoiceText = combined;
           if (liveEl) { liveEl.textContent = combined; liveEl.classList.add('visible'); }
           clearTimeout(voiceSilenceTimer);
@@ -3676,8 +4255,14 @@ ${txt}`);
         }
       };
       recognition.onend = () => {
-        if (pendingVoiceText.trim()) flushPendingVoice();
-        if (state.voiceActive) setTimeout(() => { try { recognition.lang = LANG_BCP47[detectLang()] || 'en-US'; recognition.start(); } catch (_) {} }, 250);
+        if (!state.isSpeaking && !state.echoMuted && pendingVoiceText.trim()) flushPendingVoice();
+        if (state.voiceActive && !state.isSpeaking && !state.echoMuted) {
+          setTimeout(() => {
+            if (!state.isSpeaking && !state.echoMuted) {
+              try { recognition.lang = LANG_BCP47[detectLang()] || 'en-US'; recognition.start(); } catch (_) {}
+            }
+          }, 260);
+        }
       };
       recognition.onerror = (ev) => {
         if (ev && (ev.error === 'not-allowed' || ev.error === 'service-not-allowed')) {
@@ -4020,6 +4605,14 @@ ${txt}`);
       bindUI();
       initMascot3D();
       setTimeout(() => { startVoiceEngine(); showCaption(t('greeting'), 'Menteo', 6500); }, 450);
+      const spBtn = document.getElementById('status-pill-btn');
+      if (spBtn) spBtn.addEventListener('click', () => { if (state.isSpeaking || state.echoMuted) { interruptAgentSpeech(); clearTimeout(echoReleaseTimer); state.echoMuted = false; if (state.voiceActive && recognition) try { recognition.start(); } catch (_) {} } });
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && (state.isSpeaking || state.echoMuted)) {
+          interruptAgentSpeech(); clearTimeout(echoReleaseTimer); state.echoMuted = false;
+          if (state.voiceActive && recognition) try { recognition.start(); } catch (_) {}
+        }
+      });
       window.addEventListener('pointerdown', () => {
         if (state.voiceActive && !recognition) startVoiceEngine();
         else if (state.voiceActive && recognition) { try { recognition.start(); } catch (_) {} }
